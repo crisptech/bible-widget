@@ -28,11 +28,11 @@ VERSION_INFO = """VSVersionInfo(
                     fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('040904B0', [
-      StringStruct('CompanyName', 'Pure Tech'),
+      StringStruct('CompanyName', 'Crisp Tech'),
       StringStruct('FileDescription', 'Bible Widget'),
       StringStruct('FileVersion', '{v}'),
       StringStruct('InternalName', 'BibleWidget'),
-      StringStruct('LegalCopyright', 'Pure Tech, CC0 1.0'),
+      StringStruct('LegalCopyright', 'Crisp Tech, CC0 1.0'),
       StringStruct('OriginalFilename', 'BibleWidget.exe'),
       StringStruct('ProductName', 'Bible Widget'),
       StringStruct('ProductVersion', '{v}')])]),

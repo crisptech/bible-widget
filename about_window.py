@@ -38,7 +38,7 @@ class AboutWindow(QDialog):
         top.addLayout(title, 1)
         layout.addLayout(top)
 
-        link = QLabel(f'<a href="https://github.com/{REPO}">github.com/{REPO}</a> &nbsp;·&nbsp; Pure Tech')
+        link = QLabel(f'<a href="https://github.com/{REPO}">github.com/{REPO}</a> &nbsp;·&nbsp; Crisp Tech')
         link.setOpenExternalLinks(True)
         layout.addWidget(link)
         layout.addSpacing(6)

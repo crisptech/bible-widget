@@ -22,7 +22,7 @@ Versions 1.1.0 to 2.0.2 shipped ten Bible translations we did not have the right
 
 ## Download
 
-1. Download `BibleWidget-<version>-win64.zip` from the [latest release](https://github.com/puretechteam/bible-widget/releases/latest).
+1. Download `BibleWidget-<version>-win64.zip` from the [latest release](https://github.com/crisptech/bible-widget/releases/latest).
 2. Unzip it anywhere you can write to, for example your `Documents` folder. Your settings, favorites and history are saved next to the app, so avoid `Program Files` (if the app can't save there, a notification tells you).
 3. Open the `BibleWidget` folder and run `BibleWidget.exe`. Nothing else to install: no Python, no setup.
 
@@ -206,6 +206,6 @@ Add a new entry to `LANGUAGES` in `menu_strings.py` with the 2-letter language c
 
 ## License
 
-<a href="https://github.com/puretechteam/bible-widget">Bible Widget</a> by <a href="https://github.com/puretechteam">Pure Tech</a> is marked <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a><img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/zero.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
+<a href="https://github.com/crisptech/bible-widget">Bible Widget</a> by <a href="https://github.com/crisptech">Crisp Tech</a> is marked <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a><img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/zero.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
 
 The CC0 mark covers the app itself. The Bible texts keep their own status: 30 are public domain and 4 (the Hindi and Tamil Indian Revised Version, the Swahili Unlocked Literal Bible and the Wycliffe transcription) are under CC BY-SA 4.0. [LICENSE](LICENSE) lists each one with its source, along with the licenses of the language names (Unicode CLDR) and of the software in the download (Python, Qt, PySide6).

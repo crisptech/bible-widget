@@ -3,7 +3,7 @@
 import re
 
 VERSION = "2.1.0"
-REPO = "puretechteam/bible-widget"
+REPO = "crisptech/bible-widget"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 
 

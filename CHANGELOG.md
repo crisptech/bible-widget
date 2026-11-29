@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed: Pure Tech is now Crisp Tech. The license, author details and about text name Crisp Tech, and links point to github.com/crisptech, where the project now lives (old links still forward). The update check asks crisptech/bible-widget directly.
+
 ## v2.1.0 (2026-11-12)
 
 ### A correction and an apology

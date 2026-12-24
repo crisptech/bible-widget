@@ -8,8 +8,9 @@ import time
 import shutil
 import signal
 import tempfile
+import threading
 import subprocess
-from support import Results, ROOT
+from support import Results, ROOT, TMP
 
 R = Results()
 DRIVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crash_driver.py")
@@ -70,6 +71,103 @@ R.check("a Windows crash record is read: module, code, time", [(r["kind"], r["mo
 R.check("...a hang record too, and only the asked-for process's", [(r["kind"], r["app"]) for r in hang] == [("hang", "A & B.exe")], hang)
 R.check("...and nothing for another process", crash_log.windows_reports(99, runner=lambda command: SAMPLE) == [])
 
+# Windows ends the app just while the regular "still running" note is being written: what ended it
+# must be what widget.pid says, not that note
+race_dir = os.path.join(TMP, "race")
+os.makedirs(race_dir, exist_ok=True)
+real_state, real_write = dict(crash_log._state), crash_log.write_text
+
+
+def slow_write(path, text, *a, **k):
+    if "alive=" in text:
+        time.sleep(0.4)
+    real_write(path, text, *a, **k)
+
+
+crash_log._state.update(app_dir=race_dir, ended=False, started=crash_log._now(), last_summary=time.monotonic(), marked=None)
+crash_log.write_text = slow_write
+try:
+    beat = threading.Thread(target=crash_log.heartbeat)
+    beat.start()
+    time.sleep(0.1)
+    crash_log.mark_ended("Windows is shutting down")
+    beat.join()
+    crash_log.heartbeat()  # one more before the process is gone
+    noted = open(os.path.join(race_dir, "widget.pid"), encoding="utf-8").read()
+finally:
+    crash_log.write_text = real_write
+    crash_log._state.clear()
+    crash_log._state.update(real_state)
+R.check("an ending is not overwritten by a 'still running' note written at the same moment",
+        "ended=Windows is shutting down" in noted, noted)
+
+# A PC that restarted while the widget ran: five real cases (widget.pid as it was left, and when
+# Windows started again), none of them a crash. The third also held an error Windows had handled.
+import datetime
+import logging
+HANDLED = ("Windows fatal exception: code 0x8001010d\n\nCurrent thread 0x00004434 (most recent call first):\n"
+           '  File "widget_window.py", line 1623 in run_widget\n  File "widget_window.py", line 1629 in <module>')
+REAL_CRASH = "Windows fatal exception: access violation\n\nCurrent thread 0x00001234 (most recent call first):\n  <no Python frame>"
+CASES = [(3568, "2026-11-18T20:10:25", "2026-11-19T08:30:25", "2026-11-19T08:39:15", ""),
+         (24168, "2026-11-20T08:43:47", "2026-11-23T15:53:51", "2026-11-23T15:58:00", ""),
+         (20752, "2026-11-23T16:00:49", "2026-11-27T08:40:54", "2026-11-27T09:10:41", HANDLED),
+         (6764, "2026-11-27T09:12:54", "2026-12-06T07:43:05", "2026-12-06T14:36:12", ""),
+         (20580, "2026-12-06T14:42:23", "2026-12-18T11:52:41", "2026-12-18T11:59:46", "")]
+POWER_LOSS = ("<Event xmlns='x'><System><Provider Name='Microsoft-Windows-Kernel-Power'/><EventID>41</EventID>"
+              "<TimeCreated SystemTime='2026-12-18T16:59:49.74Z'/></System><EventData><Data Name='BugcheckCode'>{}</Data>"
+              "</EventData></Event>")
+
+
+class Lines(logging.Handler):
+    def emit(self, record):
+        self.lines.append((record.levelname, record.getMessage()))
+
+
+def previous_run(pid, started, alive, boot, crash_text="", system="", application="", ended=""):
+    """What a start logs about the run before it: (its report, the log lines)."""
+    lines = Lines()
+    lines.lines = []
+    real_boot, real_run = crash_log._boot_time, crash_log._run
+    crash_log._boot_time = lambda: datetime.datetime.fromisoformat(boot)
+    crash_log._run = lambda command: system if command[2] == "System" else application
+    crash_log.log.addHandler(lines)
+    crash_log.log.setLevel(logging.INFO)
+    try:
+        text = f"{pid}\nstarted={started}\nalive={alive}\nresources=60 MB memory\n{ended}"
+        report = crash_log._report_previous(text, crash_text)
+        for t in threading.enumerate():
+            if t.name == "windows-report":
+                t.join(10)
+    finally:
+        crash_log._boot_time, crash_log._run = real_boot, real_run
+        crash_log.log.removeHandler(lines)
+    return report, lines.lines
+
+
+for case in CASES:
+    report, lines = previous_run(*case, system=POWER_LOSS.format(0))
+    text = "\n".join(m for _, m in lines)
+    R.check(f"PC restarted under it ({case[3]}): said so, not called a crash", report is None
+            and "ended because the PC was restarted" in text and "ended without quitting" not in text
+            and "without being shut down: a power cut" in text and all(level == "INFO" for level, _ in lines), lines)
+report, lines = previous_run(*CASES[0], system=POWER_LOSS.format(209))
+R.check("...a blue screen is named with its stop code", any("a blue screen, stop code 0xd1" in m for _, m in lines), lines)
+report, lines = previous_run(*CASES[0])
+R.check("...and an ordinary restart is called one", any("as a normal one" in m for _, m in lines), lines)
+report, lines = previous_run(*CASES[0][:4], REAL_CRASH)
+R.check("a real crash before the PC restarted is still reported", report and "access violation" in report, lines)
+report, lines = previous_run(0x1c4c0, "2026-11-10T01:00:00", "2026-11-10T09:00:00", "2026-11-12T09:00:00", application=SAMPLE)
+R.check("...also when only Windows recorded it", any("Windows crash report for pid 115904" in m for _, m in lines), lines)
+report, lines = previous_run(5, "2026-11-19T08:41:13", "2026-11-20T08:30:00", "2026-11-19T08:39:15", HANDLED + "\n" + REAL_CRASH)
+R.check("no restart since: reported, with the crash and without the error Windows handled",
+        report and "access violation" in report and "0x8001010d" not in report, report)
+report, lines = previous_run(5, "2026-11-19T08:41:13", "", "2026-11-20T08:35:00", HANDLED,
+                             ended="ended_at=2026-11-20T08:34:40\nended=Windows is shutting down or signing out\n")
+R.check("a shutdown with the error Windows handled is not a warning", report is None and lines
+        and all(level == "INFO" for level, _ in lines), lines)
+boot = crash_log._boot_time()
+R.check("the PC's start time is read, and lies in the past", boot is not None and boot < datetime.datetime.now(), boot)
+
 try:
     # 1. A normal Exit: logged, widget.pid removed, and the next start reports nothing
     mark = log_size()
@@ -79,6 +177,7 @@ try:
     R.check("Exit: the app ends normally", code == 0, code)
     R.check("...widget.log says why it stopped", "Stopping: Exit was chosen" in text, text[-300:])
     R.check("...and how it was started, with versions", re.search(r"Running on Python \d+\.\d+.*PySide6", text), text[-400:])
+    R.check("...naming the program that started it", "started by py" in text, text[-300:])
     R.check("...and widget.pid is removed", not os.path.exists(PID))
     text = report_after("quit")
     R.check("after a normal Exit, the next start reports nothing", "ended without quitting" not in text, text[-300:])

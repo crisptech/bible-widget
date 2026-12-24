@@ -1,13 +1,14 @@
-import json
 import random
 import logging
 import re
 import os
 import datetime
 from collections import OrderedDict
-from paths import app_path, read_json
+from paths import APP_DIR, DATA_DIR, app_path, data_path, read_json
 
 _BIBLES_DIR = app_path("bibles")
+# Your own Bibles, when they have a folder apart (a copy the installer put in place)
+_YOUR_BIBLES_DIR = data_path("bibles") if DATA_DIR != APP_DIR else None
 _CACHE = OrderedDict()  # {abbreviation: bible_dict}, least recently used first
 _CACHE_SIZE = 3
 _ABBREVIATIONS = []  # ordered list of available abbreviations (files on disk)
@@ -107,8 +108,6 @@ _REGEX_FIXES = {
     # Footnote letters and the footnotes after the verse: "kaura (a) ... (a) Spelta eli Turkin kaura."
     "fi_finnish": [(re.compile(r"(?<=[.!?:;])\s*\([a-z]\)\s.*$"), ""), (re.compile(r"\s*\([a-z]\)"), ""),
                    (re.compile(r"\s*1 Aika K\. 11: 22\.$"), "")],
-    # The psalm's number in another numbering: "Psalom.(75-)"
-    "ru_synodal": [(re.compile(r"\s*\(\d+-\)"), "")],
     # A space after a colon: "diris:Jen" -> "diris: Jen". An x after a letter that already has
     # its hat: "ĉxar" (the source wrote the x-system on top of the real letter)
     "eo_esperanto": [(re.compile(r":(?=[^\W\d_])"), ": "), (re.compile(r"(?<=[ĉĝĥĵŝŭĈĜĤĴŜŬ])[xX]"), "")],
@@ -164,25 +163,31 @@ _FOOTNOTE_RE = re.compile(r"\s*\{[^{}]*:[^{}]*\}")
 _NOTE_RE = re.compile(r"\s*\{[^{}]*(?:\.\.\.|\bHeb\.|\bGr\.|\bor,|\bcopies\b)[^{}]*\}")
 
 
+def _bible_folders():
+    """Where Bibles are looked for: those that ship, then your own."""
+    return [folder for folder in (_BIBLES_DIR, _YOUR_BIBLES_DIR) if folder]
+
+
 def _get_index():
     """Load and cache the index.json data for display names."""
     global _INDEX
     if _INDEX is not None:
         return _INDEX
-    path = os.path.join(_BIBLES_DIR, "index.json")
-    try:
-        data = read_json(path)  # users edit this file by hand
-    except FileNotFoundError:
-        data = []
-    except (OSError, ValueError) as e:
-        logging.getLogger("bible_widget").warning("Could not read bibles/index.json: %s", e)
-        data = []
-    if not isinstance(data, list):
-        logging.getLogger("bible_widget").warning("bibles/index.json is not a list of languages; ignoring it")
-        data = []
-    # Keep only entries shaped as expected: {"language": ..., "versions": [{...}, ...]}
-    _INDEX = [{**group, "versions": [v for v in group.get("versions", []) if isinstance(v, dict)]}
-              for group in data if isinstance(group, dict) and isinstance(group.get("versions", []), list)]
+    _INDEX = []
+    for folder in _bible_folders():
+        try:
+            data = read_json(os.path.join(folder, "index.json"))  # users edit this file by hand
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as e:
+            logging.getLogger("bible_widget").warning("Could not read bibles/index.json: %s", e)
+            continue
+        if not isinstance(data, list):
+            logging.getLogger("bible_widget").warning("bibles/index.json is not a list of languages; ignoring it")
+            continue
+        # Keep only entries shaped as expected: {"language": ..., "versions": [{...}, ...]}
+        _INDEX += [{**group, "versions": [v for v in group.get("versions", []) if isinstance(v, dict)]}
+                   for group in data if isinstance(group, dict) and isinstance(group.get("versions", []), list)]
     return _INDEX
 
 
@@ -217,12 +222,20 @@ def _build_language_names():
 
 def _discover():
     """Find the translation files on disk without loading them."""
-    if _ABBREVIATIONS or not os.path.isdir(_BIBLES_DIR):
+    if _ABBREVIATIONS:
         return
-    for fname in sorted(os.listdir(_BIBLES_DIR)):
-        if not fname.endswith(".json") or fname in ("index.json", "book_names.json"):
-            continue
-        _ABBREVIATIONS.append(fname[:-len(".json")])
+    found = set()
+    for folder in _bible_folders():
+        if os.path.isdir(folder):
+            found.update(name[:-len(".json")] for name in os.listdir(folder)
+                         if name.endswith(".json") and name not in ("index.json", "book_names.json"))
+    _ABBREVIATIONS.extend(sorted(found))
+
+
+def _bible_path(abbr):
+    """A Bible's file; one of yours is used before one of the same name that ships."""
+    paths = [os.path.join(folder, abbr + ".json") for folder in reversed(_bible_folders())]
+    return next((p for p in paths if os.path.isfile(p)), paths[-1])
 
 
 def _native_names(abbr):
@@ -362,7 +375,7 @@ def _load_data(translation=None):
     if translation not in _ABBREVIATIONS or translation in _FAILED:
         return {}
 
-    bible = _load_file(os.path.join(_BIBLES_DIR, f"{translation}.json"), translation)
+    bible = _load_file(_bible_path(translation), translation)
     if not bible:
         _FAILED.add(translation)
         return {}

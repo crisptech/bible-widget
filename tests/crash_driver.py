@@ -7,7 +7,6 @@ Actions: run (until it is ended from outside), quit (Exit after a second), threa
 in another thread, then Exit), segfault (an access violation), qt-fatal (Qt's fatal error)."""
 import os
 import sys
-import time
 import threading
 
 folder, action = sys.argv[1], sys.argv[2]
@@ -26,25 +25,18 @@ if sys.platform == "win32":
     import ctypes
     ctypes.windll.kernel32.SetErrorMode(int(os.environ.get("BW_TEST_ERROR_MODE", "0x8001"), 0))
 import paths
-paths.APP_DIR = folder
-import bible_loader
-bible_loader._BIBLES_DIR = os.path.join(ROOT, "bibles")
-import colors
-colors._colors_path = lambda: os.path.join(folder, "colors.txt")
+paths.DATA_DIR = folder
 import updater
 updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # no network
 import widget_window as ww
-ww.APP_DIR = folder
-ww.BibleWidget._watch_desktop = lambda self: None
-try:
-    import crash_log
-    crash_log.HEARTBEAT_MS = 300
-except ImportError:  # an older version without it
-    crash_log = None
+import verse_card
+verse_card.VerseCard._watch_desktop = lambda self: None
+import crash_log
+crash_log.HEARTBEAT_MS = 300
 
 from PySide6.QtCore import QTimer
 
-real_init = ww.BibleWidget.__init__
+real_init = ww.AppController.__init__
 
 
 def init(self, *args, **kwargs):
@@ -57,13 +49,13 @@ def init(self, *args, **kwargs):
             if busy and tries:
                 QTimer.singleShot(200, lambda: quit_when_reported(tries - 1))
             else:
-                self._exit_app()
+                self.exit_app()
         QTimer.singleShot(1000, quit_when_reported)
     elif action == "thread-error":
         def fail():
             raise ZeroDivisionError("a test error in another thread")
         QTimer.singleShot(300, lambda: threading.Thread(target=fail, name="test-thread").start())
-        QTimer.singleShot(1500, self._exit_app)
+        QTimer.singleShot(1500, self.exit_app)
     elif action == "segfault":
         # A native thread that starts at an invalid address: an access violation outside Python, as a
         # crash in Qt or a driver would be (faulthandler._read_null turns Windows' reports off first)
@@ -78,5 +70,5 @@ def init(self, *args, **kwargs):
         QTimer.singleShot(1000, lambda: qFatal("a test fatal error"))
 
 
-ww.BibleWidget.__init__ = init
+ww.AppController.__init__ = init
 ww.run_widget()

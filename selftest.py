@@ -26,17 +26,21 @@ def run():
     app.setQuitOnLastWindowClosed(False)
 
     import colors
-    import widget_window as ww
+    import paths
+    import settings
+    import startup
+    import updater
     import bible_loader as bl
     import verses
     from prayer_window import PrayerWindow
-    from paths import FROZEN
     from version import VERSION
 
     tmp = tempfile.mkdtemp(prefix="BibleWidget-selftest-")
-    colors._colors_path = lambda: os.path.join(tmp, "colors.txt")
-    ww.APP_DIR = tmp
-    ww.BibleWidget._repair_startup = lambda self: None
+    paths.DATA_DIR = tmp
+    settings.forget()
+    startup.repair = lambda: None
+    updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # only the check asked for below goes online
+    from app_controller import AppController
 
     checks = []
 
@@ -57,17 +61,19 @@ def run():
         return len(windows) == 6 and all(win.text_label.text() for win in windows)
     check("6 prayers load", prayers)
 
-    w = ww.BibleWidget()
-    w.show()
+    c = AppController()
+    c.show()
     app.processEvents()
-    check("widget shows a verse", lambda: bool(w.ref_label.text()) and bool(w._verse_text))
-    check("colours dialog opens", lambda: (w._open_color_settings(), w._color_dialog.isVisible())[1])
+    check("widget shows a verse", lambda: all(c.current()))
     check("find by reference lists the chapter", lambda: (
         lambda r: r[2][0] == "John 3:16" and len(r[1]) == 36)(verses.find("John 3:16", "en_kjv")))
     check("find by words", lambda: len(verses.search_words("living water", "en_kjv")) > 0)
-    check("verses window opens", lambda: (w._open_verses("find"), w._verses_window.isVisible())[1])
-    check("about window opens", lambda: (w._open_about(), w._about_window.isVisible())[1])
-    check("history records verses", lambda: len(w._history.entries) >= 1)
+    check("verses window opens", lambda: (c.open_verses(), c._verses_window.isVisible())[1])
+    for page in ("general", "appearance", "updates", "about"):
+        check(f"settings open: {page}", lambda p=page: (c.open_settings(p), c._settings_window.isVisible()
+                                                        and c._settings_window.page() == p)[1])
+    check("settings are saved", lambda: (c.settings.save(), os.path.isfile(os.path.join(tmp, "settings.json")))[1])
+    check("history records verses", lambda: len(c.history.entries) >= 1)
 
     def share():
         from share_image import render_card
@@ -84,9 +90,9 @@ def run():
 
     def qt_wording():
         # Qt's own translations ship with the build: Qt's German differs from the app's own strings
-        # ("Anwenden", not "Übernehmen"; "Voreinstellungen", not "Auf Standard zurücksetzen")
+        # ("Voreinstellungen", not "Auf Standard zurücksetzen")
         from menu_strings import get_string
-        return (get_string("Apply", "de"), get_string("Reset to Defaults", "de")) == ("Anwenden", "Voreinstellungen")
+        return get_string("Reset to Defaults", "de") == "Voreinstellungen"
     check("Qt's translations of the standard buttons load", qt_wording)
 
     def crash_figures():
@@ -96,12 +102,11 @@ def run():
         return sys.platform != "win32" or (found.get("memory_mb", 0) > 0 and found.get("handles", 0) > 0)
     check("crash logging reads memory and handles", crash_figures)
 
-    if FROZEN:
+    if paths.FROZEN:
         def shipped_list():
             # The next update reads this to keep the files you added or edited
-            from paths import APP_DIR
             from updater import MANIFEST, _read_manifest
-            files = _read_manifest(os.path.join(APP_DIR, "_internal", MANIFEST))
+            files = _read_manifest(os.path.join(paths.APP_DIR, "_internal", MANIFEST))
             return files is not None and "BibleWidget.exe" in files and "bibles/en_kjv.json" in files
         check("the list of shipped files is there", shipped_list)
 
@@ -111,14 +116,14 @@ def run():
             from PySide6.QtCore import QEventLoop, QTimer
             outcome = []
             loop = QEventLoop()
-            w._updater.found.connect(lambda r: (outcome.append("found"), loop.quit()))
-            w._updater.up_to_date.connect(lambda: (outcome.append("up_to_date"), loop.quit()))
-            w._updater.failed.connect(lambda e: (outcome.append("failed: " + e), loop.quit()))
+            c.updater.found.connect(lambda r: (outcome.append("found"), loop.quit()))
+            c.updater.up_to_date.connect(lambda: (outcome.append("up_to_date"), loop.quit()))
+            c.updater.failed.connect(lambda e: (outcome.append("failed: " + e), loop.quit()))
             timeout = QTimer()
             timeout.setSingleShot(True)
             timeout.timeout.connect(loop.quit)
             timeout.start(25000)
-            w._updater.check(manual=True)
+            c.updater.check(manual=True)
             loop.exec()
             timeout.stop()
             network_result.extend(outcome)
@@ -126,7 +131,7 @@ def run():
         check("update check over HTTPS", https_update_check)
 
     failed = [c for c in checks if not c["ok"]]
-    report = {"version": VERSION, "frozen": FROZEN, "python": sys.version.split()[0],
+    report = {"version": VERSION, "frozen": paths.FROZEN, "python": sys.version.split()[0],
               "passed": len(checks) - len(failed), "failed": len(failed), "checks": checks,
               "update_check_result": network_result}
     shutil.rmtree(tmp, ignore_errors=True)

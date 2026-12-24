@@ -7,7 +7,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from support import app, isolate_widget, TMP
 
-ww = isolate_widget()
+ac = isolate_widget()
 import updater
 from PySide6.QtCore import QTimer
 
@@ -15,11 +15,11 @@ qt = app()
 qt.setQuitOnLastWindowClosed(False)
 updater.can_self_update = lambda folder=None: True
 updater.start_install = lambda path, version, *a: True  # "the installer has started and reported in"
-w = ww.BibleWidget()
+w = ac.AppController()
 w.show()
-w._available_update = {"tag": "v9.9.9", "version": "9.9.9", "notes": "", "page": "",
-                       "zip_url": "https://example.invalid/x.zip", "sha_url": "https://example.invalid/x.zip.sha256"}
-w._open_update_window()
+w.available_update = {"tag": "v9.9.9", "version": "9.9.9", "notes": "", "page": "",
+                      "zip_url": "https://example.invalid/x.zip", "sha_url": "https://example.invalid/x.zip.sha256"}
+w.open_update_window()
 window = w._update_window
 start = time.monotonic()
 QTimer.singleShot(50, lambda: window._on_downloaded(os.path.join(TMP, "x.zip")))

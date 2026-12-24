@@ -1,0 +1,10 @@
+name: Idea or question
+description: Something you would like the widget to do, or anything you want to ask or say
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea or question
+    validations:
+      required: true

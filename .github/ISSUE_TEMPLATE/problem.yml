@@ -1,0 +1,32 @@
+name: Something is wrong
+description: The widget crashed, shows something odd, or doesn't do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Settings, About shows it (right-click the widget, then Settings...)."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you get it?
+      options:
+        - Installer (setup.exe)
+        - winget
+        - Zip download
+        - Running from source
+  - type: textarea
+    id: log
+    attributes:
+      label: widget.log
+      description: "Settings, About, Open Settings Folder: drag widget.log (and crash.log if it is not empty) here. The log can contain folder paths with your Windows user name: remove anything you don't want to share."

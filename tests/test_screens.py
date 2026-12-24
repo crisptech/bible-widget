@@ -22,47 +22,48 @@ fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
 if os.path.isdir(fonts):
     os.environ["QT_QPA_FONTDIR"] = fonts  # offscreen Qt has no fonts of its own
 with open(os.path.join(TMP, "corner.txt"), "w", encoding="utf-8") as f:
-    f.write("tr\nBIG\non")
+    f.write("tr\nBIG\non")  # as 2.1.0 saved it
 
 ww = isolate_widget()
 import bible_loader as bl
+import verse_card
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtCore import Qt, QPointF, QEvent
 
 qt = QApplication.instance()
 R.check("two screens", [s.name() for s in qt.screens()] == ["BIG", "LAPTOP"], [s.name() for s in qt.screens()])
-w = ww.BibleWidget()
+w = ww.AppController()
 w.show()
 qt.processEvents()
 w.show_passage("John 11:35", "Jesus wept.", "en_kjv")
-R.check("on the big screen the card is 20% of its width", w.width() == 512, w.width())
+R.check("on the big screen the card is 20% of its width", w.card.width() == 512, w.card.width())
 
 # Dragged onto the laptop screen and let go
-if w._snap_anim:
-    w._snap_anim.stop()
-w.move(2560 + 300, 200)
+if w.card._snap_anim:
+    w.card._snap_anim.stop()
+w.card.move(2560 + 300, 200)
 qt.processEvents()
-w._dragging = True
-w.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease, QPointF(5, 5), QPointF(2865, 205),
+w.card._dragging = True
+w.card.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease, QPointF(5, 5), QPointF(2865, 205),
                                 Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
-if w._snap_anim:
-    w._snap_anim.stop()
-    w.move(w._snap_anim.endValue())
+if w.card._snap_anim:
+    w.card._snap_anim.stop()
+    w.card.move(w.card._snap_anim.endValue())
 qt.processEvents()
-R.check("dragged to the laptop, the card is 20% of the laptop's width", w.width() == int(1093 * 0.2)
-        and w._snap_screen_name.startswith("LAPTOP@"), (w.width(), w._snap_screen_name))
+R.check("dragged to the laptop, the card is 20% of the laptop's width", w.card.width() == int(1093 * 0.2)
+        and w.settings.screen.startswith("LAPTOP@"), (w.card.width(), w.settings.screen))
 
 # A screen that changes (or is chosen again) gets the card sized for it once more
-w._snap_screen_name = "BIG"
-w._refit()
-R.check("sized again for the screen it is on", w.width() == 512, w.width())
-w._snap_screen_name = "LAPTOP"
-w._refit()
+w.settings.screen = "BIG"
+w.card._refit()
+R.check("sized again for the screen it is on", w.card.width() == 512, w.card.width())
+w.settings.screen = "LAPTOP"
+w.card._refit()
 
 # The longest verses on the small screen: every one shows whole
-chrome_parts = w.layout().contentsMargins()
-chrome = chrome_parts.top() + chrome_parts.bottom() + ww.REF_GAP + 1 + ww.VERSE_GAP
+chrome_parts = w.card.layout().contentsMargins()
+chrome = chrome_parts.top() + chrome_parts.bottom() + verse_card.REF_GAP + 1 + verse_card.VERSE_GAP
 cut, worst, t0 = [], 0, time.monotonic()
 for abbr, count in (("en_kjv", 150), ("tl_angbiblia", 30)):
     verses = []
@@ -72,22 +73,22 @@ for abbr, count in (("en_kjv", 150), ("tl_angbiblia", 30)):
                 verses.append((len(text), f"{book} {ch}:{v}", text))
     for _, ref, text in sorted(verses, reverse=True)[:count]:
         w.show_passage(ref, bl.clean_text(text, abbr), abbr)
-        need = w.verse_label.heightForWidth(w.verse_label.width()) + w.ref_label.heightForWidth(w.ref_label.width())
-        if chrome + need > w.height():
+        need = w.card.verse_label.heightForWidth(w.card.verse_label.width()) + w.card.ref_label.heightForWidth(w.card.ref_label.width())
+        if chrome + need > w.card.height():
             cut.append(ref)
-            worst = max(worst, chrome + need - w.height())
+            worst = max(worst, chrome + need - w.card.height())
 laptop = [s for s in qt.screens() if s.name() == "LAPTOP"][0].availableGeometry()
 R.check("the 180 longest verses show whole on a 1093 x 614 screen", not cut, f"{len(cut)} cut, worst {worst}px: {cut[:5]}")
-R.check("the card stays on the screen", w.width() <= laptop.width() and w.height() <= laptop.height(),
-        (w.width(), w.height()))
+R.check("the card stays on the screen", w.card.width() <= laptop.width() and w.card.height() <= laptop.height(),
+        (w.card.width(), w.card.height()))
 print(f"    180 long verses fitted in {time.monotonic() - t0:.1f} s", flush=True)
 
 # A short verse after a long one: back to the normal size
 w.show_passage("John 11:35", "Jesus wept.", "en_kjv")
-R.check("a short verse after a long one: normal size again", w.width() == int(1093 * 0.2), w.width())
+R.check("a short verse after a long one: normal size again", w.card.width() == int(1093 * 0.2), w.card.width())
 
 # Prayers open on the screen the widget is on, once each
-w._open_prayer("magnificat")
+w.open_prayer("magnificat")
 qt.processEvents()
 prayer = w._prayer_windows[-1]
 R.check("a prayer opens on the widget's screen", qt.screenAt(prayer.geometry().center()).name() == "LAPTOP",
@@ -97,8 +98,8 @@ prayer.close()
 qt.processEvents()
 
 # A prayer opened on the big screen and dragged onto the laptop is sized for the laptop
-w._snap_screen_name = "BIG"
-w._open_prayer("magnificat")
+w.settings.screen = "BIG"
+w.open_prayer("magnificat")
 qt.processEvents()
 prayer = w._prayer_windows[-1]
 tall = prayer.height()
@@ -116,16 +117,15 @@ qt.processEvents()
 real_random = ww.get_random_passage
 esther = bl.clean_text(bl._load_data("en_kjv")["Esther"][8]["9"], "en_kjv")
 ww.get_random_passage = lambda *a, **k: ("Esther 8:9", esther, "en_kjv")
-with open(os.path.join(TMP, "corner.txt"), "w", encoding="utf-8") as f:
-    f.write("br\nLAPTOP\non")
-w2 = ww.BibleWidget()
+w.settings.corner, w.settings.screen = "br", "LAPTOP"
+w2 = ww.AppController()
 w2.show()
 qt.processEvents()
 ww.get_random_passage = real_random
-R.check("a long first verse starts on the screen, in its corner", laptop.contains(w2.geometry())
-        and w2.height() > int(614 * 0.3), (w2.geometry().getRect(), laptop.getRect()))
+R.check("a long first verse starts on the screen, in its corner", laptop.contains(w2.card.geometry())
+        and w2.card.height() > int(614 * 0.3), (w2.card.geometry().getRect(), laptop.getRect()))
 w2._tray_icon.hide()
-w2.close()
+w2.card.close()
 
 # Two monitors of the same model have the same name (Windows names a screen after its model):
 # the card still stays on the one it was dropped on
@@ -133,19 +133,19 @@ from PySide6.QtGui import QScreen
 real_name = QScreen.name
 QScreen.name = lambda self: "MSI G32C4W"
 try:
-    w._snap_screen_name = "MSI G32C4W"
-    if w._snap_anim:
-        w._snap_anim.stop()
-    w.move(2560 + 300, 200)
+    w.settings.screen = "MSI G32C4W"
+    if w.card._snap_anim:
+        w.card._snap_anim.stop()
+    w.card.move(2560 + 300, 200)
     qt.processEvents()
-    w._dragging = True
-    w.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease, QPointF(5, 5), QPointF(2865, 205),
+    w.card._dragging = True
+    w.card.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease, QPointF(5, 5), QPointF(2865, 205),
                                     Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
-    target = w._snap_anim.endValue() if w._snap_anim else w.pos()
+    target = w.card._snap_anim.endValue() if w.card._snap_anim else w.card.pos()
     R.check("two monitors with the same name: the card stays on the one it was dropped on",
-            target.x() >= 2560, (target.toTuple(), w._snap_screen_name))
-    w._refit()
-    target = w._snap_anim.endValue() if w._snap_anim and w._snap_anim.state() else w.pos()
+            target.x() >= 2560, (target.toTuple(), w.settings.screen))
+    w.card._refit()
+    target = w.card._snap_anim.endValue() if w.card._snap_anim and w.card._snap_anim.state() else w.card.pos()
     R.check("...also after the screens change", target.x() >= 2560, target.toTuple())
 finally:
     QScreen.name = real_name

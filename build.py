@@ -1,7 +1,8 @@
-"""Build the standalone Windows release: dist/BibleWidget/ and BibleWidget-<version>-win64.zip.
+"""Build the Windows release in dist/: the BibleWidget folder, BibleWidget-<version>-win64.zip and,
+with Inno Setup installed, BibleWidget-<version>-setup.exe and its winget manifest.
 
 Needs requirements-dev.txt (PyInstaller). Users of the build need nothing installed.
-Run: python build.py"""
+Run: python build.py   (--installer: stop if the installer can't be built; --no-installer: skip it)"""
 
 import os
 import sys
@@ -22,6 +23,7 @@ sys.path.insert(0, ROOT)
 from version import VERSION, version_tuple  # noqa: E402
 
 MANIFEST = "shipped.json"  # the same name updater.MANIFEST reads
+WINGET_ID = "CrispTech.BibleWidget"
 
 VERSION_INFO = """VSVersionInfo(
   ffi=FixedFileInfo(filevers={t}, prodvers={t}, mask=0x3f, flags=0x0, OS=0x40004,
@@ -32,7 +34,7 @@ VERSION_INFO = """VSVersionInfo(
       StringStruct('FileDescription', 'Bible Widget'),
       StringStruct('FileVersion', '{v}'),
       StringStruct('InternalName', 'BibleWidget'),
-      StringStruct('LegalCopyright', 'Crisp Tech, CC0 1.0'),
+      StringStruct('LegalCopyright', 'Crisp Tech, released into the public domain'),
       StringStruct('OriginalFilename', 'BibleWidget.exe'),
       StringStruct('ProductName', 'Bible Widget'),
       StringStruct('ProductVersion', '{v}')])]),
@@ -52,6 +54,9 @@ def make_assets():
     numbers = tuple(version_tuple(VERSION)[:3]) + (0,)
     with open(os.path.join(ASSETS, "version_info.txt"), "w", encoding="utf-8") as f:
         f.write(VERSION_INFO.format(t=numbers, v=VERSION))
+    with open(os.path.join(ASSETS, "installed.txt"), "w", encoding="utf-8") as f:
+        f.write("This copy was put here by the Bible Widget installer. Your settings, favorites and history "
+                "are in %LOCALAPPDATA%\\Bible Widget. Keep this file: the app finds them by it.\n")
 
 
 def run_pyinstaller():
@@ -129,9 +134,80 @@ def make_zip(app_dir):
             for name in files:
                 full = os.path.join(root, name)
                 z.write(full, os.path.join("BibleWidget", os.path.relpath(full, app_dir)))
-    with open(zip_path + ".sha256", "w", encoding="ascii") as f:
-        f.write(f"{sha256_file(zip_path)}  {os.path.basename(zip_path)}\n")
+    write_checksum(zip_path)
     return zip_path
+
+
+def write_checksum(path):
+    with open(path + ".sha256", "w", encoding="ascii") as f:
+        f.write(f"{sha256_file(path)}  {os.path.basename(path)}\n")
+
+
+def find_inno_setup():
+    """ISCC.exe, Inno Setup's compiler, or None."""
+    folders = [os.path.join(os.environ.get(v, ""), *sub, f"Inno Setup {n}") for n in (7, 6)
+               for v, sub in (("LOCALAPPDATA", ("Programs",)), ("ProgramFiles", ()), ("ProgramFiles(x86)", ()))]
+    found = [os.environ.get("ISCC", "")] + [os.path.join(f, "ISCC.exe") for f in folders]
+    return next((p for p in found if os.path.isfile(p)), shutil.which("ISCC"))
+
+
+def make_installer(iscc, *defines):
+    """`defines` are extra /D options (the installer tests use another app id and name)."""
+    from installed import APP_ID
+    subprocess.run([iscc, "/Qp", f"/DVersion={VERSION}", f"/DAppGuid={APP_ID.strip('{}')}", *defines,
+                    os.path.join(ROOT, "installer.iss")], cwd=ROOT, check=True)
+    path = os.path.join(DIST, f"BibleWidget-{VERSION}-setup.exe")
+    write_checksum(path)
+    return path
+
+
+def write_winget(installer):
+    """The three files a pull request to microsoft/winget-pkgs adds for this version."""
+    from installed import APP_ID
+    from version import REPO, RELEASES_URL
+    head = f"PackageIdentifier: {WINGET_ID}\nPackageVersion: {VERSION}\n"
+    schema = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{}.1.9.0.schema.json\n"
+    tail = "ManifestType: {}\nManifestVersion: 1.9.0\n"
+    files = {
+        "": head + "DefaultLocale: en-US\n" + tail.format("version"),
+        ".installer": head + f"""InstallerType: inno
+Scope: user
+MinimumOSVersion: 10.0.17763.0
+UpgradeBehavior: install
+ProductCode: '{APP_ID}_is1'
+ReleaseDate: {time.strftime('%Y-%m-%d')}
+Installers:
+- Architecture: x64
+  InstallerUrl: {RELEASES_URL}/download/v{VERSION}/{os.path.basename(installer)}
+  InstallerSha256: {sha256_file(installer).upper()}
+""" + tail.format("installer"),
+        ".locale.en-US": head + f"""PackageLocale: en-US
+Publisher: Crisp Tech
+PublisherUrl: https://github.com/{REPO.split('/')[0]}
+PublisherSupportUrl: https://github.com/{REPO}/issues
+PackageName: Bible Widget
+PackageUrl: https://github.com/{REPO}
+License: Unlicense
+LicenseUrl: https://github.com/{REPO}/blob/main/LICENSE
+ShortDescription: Free Bible verses on your desktop, from 34 translations in 27 languages. Works offline.
+Moniker: bible-widget
+Tags:
+- bible
+- bible-verse
+- christian
+- desktop-widget
+- scripture
+- widget
+ReleaseNotesUrl: {RELEASES_URL}/tag/v{VERSION}
+""" + tail.format("defaultLocale"),
+    }
+    folder = os.path.join(DIST, "winget", VERSION)
+    os.makedirs(folder, exist_ok=True)
+    for part, text in files.items():
+        kind = {"": "version", ".installer": "installer"}.get(part, "defaultLocale")
+        with open(os.path.join(folder, f"{WINGET_ID}{part}.yaml"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(schema.format(kind) + text)
+    return folder
 
 
 def folder_size(path):
@@ -144,8 +220,8 @@ def folder_size(path):
 NEVER_IMPORTED = ("email", "smtplib", "http", "urllib", "ipaddress", "tarfile", "gzip", "csv", "calendar",
                   "_strptime", "pprint", "tracemalloc", "stringprep", "py_compile", "quopri", "getopt",
                   "_pydatetime", "dataclasses", "_threading_local", "_py_abc")
-APP_MODULES = ("widget_window", "updater", "verses", "verses_window", "share_image", "backgrounds",
-               "about_window", "prayer_window", "tray_icon", "selftest", "menu_strings", "bible_loader")
+APP_MODULES = ("widget_window", "app_controller", "verse_card", "settings_window", "update_window",
+               "verses_window", "prayer_window", "share_image", "backgrounds", "selftest")
 
 
 def modules_to_leave_out():
@@ -225,6 +301,9 @@ def check_software_versions():
 
 def main():
     start = time.time()
+    iscc = None if "--no-installer" in sys.argv else find_inno_setup()
+    if iscc is None and "--installer" in sys.argv:
+        raise SystemExit("Not building: Inno Setup is needed for the installer (https://jrsoftware.org/isinfo.php).")
     problems = check_bible_licenses()
     if problems:
         raise SystemExit("Not building: a Bible's license is not recorded.\n  " + "\n  ".join(problems))
@@ -238,10 +317,16 @@ def main():
     add_data(app_dir)
     shipped = write_manifest(app_dir)
     zip_path = make_zip(app_dir)
+    installer = make_installer(iscc) if iscc else None
     mb = 1024 * 1024
     print(f"Built Bible Widget {VERSION} in {time.time() - start:.0f}s")
     print(f"  folder: {app_dir} ({folder_size(app_dir) / mb:.1f} MB, {shipped} files listed in {MANIFEST})")
     print(f"  zip:    {zip_path} ({os.path.getsize(zip_path) / mb:.1f} MB)")
+    if installer:
+        print(f"  setup:  {installer} ({os.path.getsize(installer) / mb:.1f} MB)")
+        print(f"  winget: {write_winget(installer)}")
+    else:
+        print("  setup:  not built" + ("" if "--no-installer" in sys.argv else " (Inno Setup was not found)"))
 
 
 if __name__ == "__main__":

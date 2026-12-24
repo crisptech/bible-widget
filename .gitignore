@@ -6,6 +6,8 @@ dist/
 build/
 
 # Widget runtime state
+settings.json
+installed.txt
 widget.pid
 translation.txt
 language.txt

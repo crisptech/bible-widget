@@ -1,10 +1,6 @@
-import os
-import logging
 from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QColor
-from paths import app_path, read_text, write_text
-
-log = logging.getLogger("bible_widget")
+import settings
 
 VALID_KEYS = (
     "backdrop",
@@ -69,68 +65,24 @@ def paint_card(painter, rect, backdrop, shadow, radius=16, spread=8, offset=2):
     painter.drawRoundedRect(rect, radius, radius)
 
 
-def _colors_path():
-    return app_path("colors.txt")
-
-
-def _read_all():
-    path = _colors_path()
-    result = {}
-    if not os.path.isfile(path):
-        return result
-    try:
-        for line in read_text(path).splitlines():  # also with a byte order mark, or saved in ANSI
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if "=" not in line:
-                continue
-            key, _, value = line.partition("=")
-            key = key.strip()
-            value = value.strip()
-            if key in VALID_KEYS:
-                result[key] = value
-    except OSError:
-        pass
-    return result
-
-
 def get_colors():
-    stored = _read_all()
+    stored = settings.current().colors
     colors = {}
     for key in VALID_KEYS:
-        if key in stored:
-            c = QColor(stored[key])
-            if c.isValid():
-                colors[key] = c
-                continue
-        colors[key] = QColor(DEFAULT_COLORS[key])
+        c = QColor(stored[key]) if key in stored else QColor()
+        colors[key] = c if c.isValid() else QColor(DEFAULT_COLORS[key])
     return colors
 
 
 def set_color(key, color):
     if key not in VALID_KEYS:
         raise ValueError(f"Invalid color key: {key}")
-    entry = f"{key}={color.name(QColor.NameFormat.HexArgb)}"
-    path = _colors_path()
-    try:
-        lines = read_text(path).splitlines()  # kept as written, even if saved in ANSI
-    except OSError:
-        lines = []
-    # Replace this colour's line and keep every other line (comments, other colours) as it was
-    out, replaced = [], False
-    for line in lines:
-        if not line.strip().startswith("#") and "=" in line and line.partition("=")[0].strip() == key:
-            if not replaced:
-                out.append(entry)
-                replaced = True
-            continue
-        out.append(line)
-    if not replaced:
-        out.append(entry)
-    try:
-        write_text(path, "\n".join(out) + "\n")
-    except OSError:
-        log.warning("Could not save %s", path, exc_info=True)
+    s = settings.current()
+    s.colors = {**s.colors, key: color.name(QColor.NameFormat.HexArgb)}
+    s.save()
 
 
+def reset_colors(keys):
+    s = settings.current()
+    s.colors = {k: v for k, v in s.colors.items() if k not in keys}
+    s.save()

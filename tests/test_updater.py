@@ -1,4 +1,4 @@
-"""Updates: version numbers, settings, download checks, and the installer's file swap and
+"""Updates: version numbers, download checks, and the installer's file swap and
 rollback, run on a fake app folder in a temp directory (no exe is started, nothing is downloaded)."""
 import os
 import sys
@@ -13,6 +13,7 @@ R = Results()
 app()
 import updater
 import paths
+from settings import Settings
 from version import version_tuple, VERSION
 
 # ----- Version numbers -----
@@ -23,14 +24,6 @@ R.check("2.10 is newer than 2.9", version_tuple("2.10.0") > version_tuple("2.9.9
 R.check("garbage is lowest", version_tuple("latest") < version_tuple("0.0.1"))
 R.check("this version parses", version_tuple(VERSION)[:3] != (0, 0, 0), VERSION)
 R.check("zip name", updater.zip_name("2.1.0") == "BibleWidget-2.1.0-win64.zip")
-
-# ----- Settings -----
-folder = os.path.join(TMP, "settings"); os.makedirs(folder)
-s = updater.UpdateSettings(folder)
-R.check("updates are on by default", s.auto is True and s.skip == "")
-s.auto, s.skip = False, "v9.9.9"; s.save()
-s2 = updater.UpdateSettings(folder)
-R.check("settings are remembered", s2.auto is False and s2.skip == "v9.9.9")
 
 # ----- Downloads -----
 R.check("HTTPS downloads are allowed", updater._allowed_download("https://github.com/x.zip"))
@@ -420,14 +413,6 @@ left = sorted(n for n in os.listdir(app_dir) if n.startswith(".update-backup"))
 R.check("update: the next update deletes it, and keeps no 'earlier backup'", left == [".update-backup"]
         and "Kept an earlier backup" not in (read(os.path.join(app_dir, "update.log")) or ""), left)
 
-# updates.txt as people may save it: a byte order mark, spaces, capitals
-for raw in (b"\xef\xbb\xbfauto=off\n", b"auto = Off\n", "auto=off\nskip=v9.9.9\n".encode("cp1252")):
-    folder = os.path.join(TMP, "settings-forms")
-    write(os.path.join(folder, updater.SETTINGS_FILE), "")
-    with open(os.path.join(folder, updater.SETTINGS_FILE), "wb") as f:
-        f.write(raw)
-    R.check(f"update settings: {raw[:14]!r} turns automatic checks off", updater.UpdateSettings(folder).auto is False)
-
 sys.path.insert(0, ROOT)
 import build
 R.check("the build and the installer use the same list name", build.MANIFEST == MANIFEST)
@@ -536,7 +521,7 @@ class FakeReply:
     def readAll(self): return self.body
 
 
-checker = updater.UpdateChecker(updater.UpdateSettings(os.path.join(TMP, "settings2")))
+checker = updater.UpdateChecker(Settings(os.path.join(TMP, "settings2.json")))
 seen = []
 checker.found.connect(lambda r: seen.append(("found", r["tag"])))
 checker.up_to_date.connect(lambda: seen.append(("up to date",)))
@@ -572,7 +557,7 @@ def finish_download(opener, data=b"zip bytes", expected=None, cancel=False):
     folder = updater.tempfile.mkdtemp(prefix="BibleWidget-download-", dir=TMP)
     path = os.path.join(folder, "BibleWidget-9.9.9-win64.zip")
     out = opener(path); out.write(data)
-    c = updater.UpdateChecker(updater.UpdateSettings(os.path.join(TMP, "settings2")))
+    c = updater.UpdateChecker(Settings(os.path.join(TMP, "settings2.json")))
     events = []
     c.downloaded.connect(lambda p: events.append(("downloaded", p)))
     c.download_failed.connect(lambda m: events.append(("failed", m)))
@@ -609,7 +594,7 @@ R.check("download: one cancelled at the very end is not reported as downloaded",
 
 
 # ----- The Update window: Esc stops its download, and only the window that started one installs it -----
-import about_window
+import update_window
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -618,14 +603,14 @@ from PySide6.QtWidgets import QApplication
 class FakeWidget(QObject):
     def __init__(self):
         super().__init__()
-        self._update_settings = updater.UpdateSettings(os.path.join(TMP, "settings2"))
-        self._updater = updater.UpdateChecker(self._update_settings, self)
-    def _s(self, text): return text
-    def _clear_update(self): pass
-    def _exit_app(self, reason="Exit was chosen"):
+        self.settings = Settings(os.path.join(TMP, "settings2.json"))
+        self.updater = updater.UpdateChecker(self.settings, self)
+    def tr(self, text): return text
+    def clear_update(self): pass
+    def exit_app(self, reason="Exit was chosen"):
         # As QApplication.quit() does: every open window is asked to close, and one that refuses stops the quit
         refused = [w for w in QApplication.topLevelWidgets()
-                   if isinstance(w, about_window.UpdateWindow) and w.isVisible() and not w.close()]
+                   if isinstance(w, update_window.UpdateWindow) and w.isVisible() and not w.close()]
         installs.append("exit" if not refused else "quit refused")
 
 
@@ -636,18 +621,18 @@ class PendingReply(DoneReply):  # a download in progress; abort() ends it the wa
 
 installs, aborts = [], []
 widget = FakeWidget()
-checker = widget._updater
+checker = widget.updater
 checker.download = lambda release, folder: setattr(checker, "_reply", PendingReply(checker))
 release = {"tag": "v9.9.9", "version": "9.9.9", "notes": "", "page": "",
            "zip_url": "https://example.invalid/x.zip", "sha_url": "https://example.invalid/x.zip.sha256"}
-real_self_update, real_start_install, real_mkdtemp = updater.can_self_update, updater.start_install, about_window.tempfile
+real_self_update, real_start_install, real_mkdtemp = updater.can_self_update, updater.start_install, update_window.tempfile
 updater.can_self_update = lambda folder=None: True  # (the real check writes a probe file into the app folder)
 updater.start_install = lambda path, version, *a: (installs.append(path), False)[1]
-about_window.tempfile = types.SimpleNamespace(mkdtemp=lambda prefix: updater.tempfile.mkdtemp(prefix=prefix, dir=TMP))
+update_window.tempfile = types.SimpleNamespace(mkdtemp=lambda prefix: updater.tempfile.mkdtemp(prefix=prefix, dir=TMP))
 
 
 def open_window():
-    window = about_window.UpdateWindow(widget, release)
+    window = update_window.UpdateWindow(widget, release)
     window.setAttribute(Qt.WA_DeleteOnClose)
     window.show(); QApplication.processEvents()
     return window
@@ -707,7 +692,7 @@ try:
     flush()
     R.check("window: after handing over to the installer, the app can quit", installs == ["exit"], installs)
 finally:
-    updater.can_self_update, updater.start_install, about_window.tempfile = real_self_update, real_start_install, real_mkdtemp
+    updater.can_self_update, updater.start_install, update_window.tempfile = real_self_update, real_start_install, real_mkdtemp
 
 # The real app, in its own process: once the installer has taken over, it really quits
 import subprocess

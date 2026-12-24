@@ -1,0 +1,16 @@
+name: Mistake in a Bible text, or a Bible to add
+description: A missing or wrong verse, or a translation that is free to share
+body:
+  - type: input
+    id: bible
+    attributes:
+      label: Which Bible?
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: What is wrong, or where can the text be found?
+      description: "For a mistake: the verse, and what it should say. For a new Bible: it must be in the public domain or under CC BY-SA 4.0, with a source that shows it."
+    validations:
+      required: true

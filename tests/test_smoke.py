@@ -1,4 +1,4 @@
-"""Smoke test: the widget starts and shows a verse, the colour dialog and prayers open,
+"""Smoke test: the widget starts and shows a verse, Settings and prayers open,
 every verse of every translation is free of source-file leftovers, and random passages from
 each translation come out clean."""
 import re
@@ -10,16 +10,16 @@ qt = app()
 import bible_loader as bl
 from prayer_window import PrayerWindow
 
-w = ww.BibleWidget(); w.show(); qt.processEvents()
-R.check("widget shows a reference", bool(w.ref_label.text()))
-R.check("widget shows verse text", bool(w._verse_text))
+w = ww.AppController(); w.show(); qt.processEvents()
+R.check("widget shows a reference", bool(w.card.ref_label.text()))
+R.check("widget shows verse text", bool(w.card._verse_text))
 
-w._open_color_settings(); qt.processEvents()
-R.check("colour dialog opens", w._color_dialog is not None and w._color_dialog.isVisible())
-w._color_dialog.showMinimized(); qt.processEvents()
-w._open_color_settings(); qt.processEvents()
-R.check("colour dialog restores from minimized", not w._color_dialog.isMinimized() and w._color_dialog.isVisible())
-w._color_dialog.close(); qt.processEvents()
+w.open_settings("appearance"); qt.processEvents()
+R.check("Settings opens", w._settings_window is not None and w._settings_window.isVisible())
+w._settings_window.showMinimized(); qt.processEvents()
+w.open_settings(); qt.processEvents()
+R.check("Settings restores from minimized", not w._settings_window.isMinimized() and w._settings_window.isVisible())
+w._settings_window.close(); qt.processEvents()
 
 for abbr in ("en_kjv", "fi_finnish", "en_wycliffe", "eo_esperanto", "ar_svd", "ja_bungo", "he_delitzsch",
              "hi_irv", "la_vulgate", "sw_ulb"):
@@ -47,9 +47,9 @@ R.check("Left goes forward in a right-to-left window, where Next is on the left"
 
 widths = set()
 for _ in range(6):
-    w._fit_text_size(); qt.processEvents(); widths.add(w.width())
+    w.card._fit_text_size(); qt.processEvents(); widths.add(w.card.width())
 R.check("width stays the same", len(widths) == 1, widths)
-R.check("stats text builds", "Translation:" in w._build_stats_text())
+R.check("stats text builds", "Translation:" in w.stats_text())
 
 translations = bl.get_available_translations()
 R.check("34 translations in 27 languages", (len(translations), len({lang for _, _, lang in translations})) == (34, 27),
@@ -154,7 +154,7 @@ R.check("the download ships no junk from the data folders", not any(
     j in s for s in shipped for j in ("Thumbs", "Desktop", "notes", "edited", "old")), [s for s in shipped if not s.endswith((".json", ".png"))])
 R.check("...but every Bible, the prayers and the README's screenshots",
         sum(s.startswith("bibles/") for s in shipped) == 36 and "prayers/prayers.json" in shipped
-        and sum(s.startswith("screenshots/") for s in shipped) == 7, len(shipped))
+        and sum(s.startswith("screenshots/") for s in shipped) == 6, len(shipped))
 R.check("no translation that was taken out is shipped",
         not {"pt_nvi", "pt_acf", "pt_aa", "zh_ncv", "fi_pr", "fr_apee", "de_schlachter", "ko_ko",
              "zh_cuv", "ro_cornilescu"} & {a for a, _, _ in translations})
@@ -213,6 +213,23 @@ for abbr, book, chapter, verse in (("en_geneva", "Job", 39, 38), ("en_geneva", "
 R.check("the 20 verses the repairs brought back are there", not missing, missing)
 counts = {a: sum(len(v) for c in bl._load_data(a).values() for v in c.values()) for a in ("vi_vietnamese", "fi_finnish")}
 R.check("the Vietnamese and Finnish Bibles have all 31,102 verses", set(counts.values()) == {31102}, counts)
+# The Russian Synodal text before 2.2.0 lacked about 900 verses (so those after them had the wrong
+# numbers) and had many words run together. Numbered as Russian Bibles are: Psalm 22 is the Shepherd psalm
+ru = list(bl._load_data("ru_synodal").values())
+R.check("the Russian Bible has all 31,169 verses, in 1,189 chapters",
+        (sum(len(v) for c in ru for v in c.values()), sum(len(c) for c in ru)) == (31169, 1189),
+        (sum(len(v) for c in ru for v in c.values()), sum(len(c) for c in ru)))
+landmarks = {("Genesis", 1, 3): "И стал свет", ("Genesis", 18, 33): "Авраам", ("Psalms", 22, 1): "Господь – Пастырь мой",
+             ("Psalms", 118, 176): "овца потерянная", ("Daniel", 12, 13): "жребия", ("Esther", 10, 3): "Мардохей",
+             ("Obadiah", 1, 1): "Видение Авдия", ("Malachi", 4, 2): "Солнце правды", ("Matthew", 5, 48): "совершенны",
+             ("John", 3, 16): "возлюбил Бог мир", ("Romans", 14, 26): "Христа", ("Revelation", 22, 21): "Аминь"}
+wrong = [(ref, ru[canonical.index(ref[0])].get(ref[1], {}).get(str(ref[2]))) for ref, words in landmarks.items()
+         if words not in bl.clean_text(ru[canonical.index(ref[0])].get(ref[1], {}).get(str(ref[2]), ""), "ru_synodal")]
+R.check("...12 well-known verses are where they should be", not wrong, wrong)
+text = "\n".join(t for c in ru for v in c.values() for t in v.values())
+R.check("...no Latin letters, words run together, or gaps", not re.search(r"[A-Za-z]|[а-я][А-Я]|\s[,.;:!?]|[,;:!?][А-Яа-я]|[а-я]- ", text)
+        and all(list(v) == [str(n + 1) for n in range(len(v))] and all(v.values()) for c in ru for v in c.values()),
+        re.findall(r".{0,12}(?:[A-Za-z]|[а-я][А-Я]|\s[,.;:!?]|[,;:!?][А-Яа-я]|[а-я]- ).{0,12}", text)[:4])
 empty = sum(1 for c in bl._load_data("he_delitzsch").values() for v in c.values() for t in v.values()
             if not bl.has_words(bl.clean_text(t, "he_delitzsch")))
 R.check("no verse of the Hebrew New Testament is only its end mark", empty == 0, empty)
@@ -328,59 +345,6 @@ with open(setting, encoding="utf-8") as f:
     R.check("a file held open throughout is written in place", f.read() == "random")
 R.check("...leaving no temporary file", os.listdir(save_dir) == ["mode.txt"], os.listdir(save_dir))
 shutil.rmtree(save_dir, ignore_errors=True)
-
-# Saving a colour keeps the rest of a hand-edited colors.txt
-import colors
-from PySide6.QtGui import QColor
-with open(colors._colors_path(), "w", encoding="utf-8") as f:
-    f.write("# my colours\ntext=#ffffffff\nbackground=#cc000000\n")
-colors.set_color("text", QColor("#ff112233"))
-with open(colors._colors_path(), encoding="utf-8") as f:
-    saved = f.read()
-R.check("saving a colour keeps comments and other colours",
-        saved == "# my colours\ntext=#ff112233\nbackground=#cc000000\n", repr(saved))
-# colors.txt saved with a byte order mark, or in ANSI with an accented comment
-with open(colors._colors_path(), "wb") as f:
-    f.write(b"\xef\xbb\xbftext=#ff445566\n")
-R.check("colors.txt with a byte order mark is read", colors.get_colors()["text"].name() == "#445566",
-        colors.get_colors()["text"].name())
-with open(colors._colors_path(), "wb") as f:
-    f.write("# Farbe für den Hintergrund\nbackground=#cc000000\n".encode("cp1252"))
-colors.set_color("text", QColor("#ff112233"))
-with open(colors._colors_path(), encoding="utf-8") as f:
-    saved = f.read()
-R.check("saving a colour keeps an ANSI comment readable", saved.startswith("# Farbe für den Hintergrund\n"), repr(saved[:40]))
-# On Japanese, Chinese or Korean Windows the ANSI code page can't decode every byte: a stray one
-# in a hand-edited colors.txt or updates.txt must not stop the app starting
-import paths
-real_ansi = paths._ANSI
-paths._ANSI = "cp932"  # what "mbcs" is on Japanese Windows
-try:
-    with open(colors._colors_path(), "wb") as f:
-        f.write(b"# note \x81\ntext=#ff445566\n")
-    try:
-        got = colors.get_colors()["text"].name()
-    except Exception as e:
-        got = repr(e)
-    R.check("colors.txt with a byte Japanese Windows can't read still loads", got == "#445566", got)
-    try:
-        colors.set_color("text", QColor("#ff112233"))
-        set_ok = "ok"
-    except Exception as e:
-        set_ok = repr(e)
-    R.check("...and a colour can still be saved", set_ok == "ok", set_ok)
-    upd = tempfile.mkdtemp(prefix="bw-upd-")
-    with open(os.path.join(upd, "updates.txt"), "wb") as f:
-        f.write(b"# \x81\nauto=off\n")
-    import updater
-    try:
-        got = updater.UpdateSettings(upd).auto
-    except Exception as e:
-        got = repr(e)
-    R.check("...and so does updates.txt", got is False, got)
-    shutil.rmtree(upd, ignore_errors=True)
-finally:
-    paths._ANSI = real_ansi
 
 # A verse that is only markup (another numbering's verse number, as in one Finnish file) never
 # shows as an empty passage, and adds nothing inside one

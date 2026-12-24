@@ -28,7 +28,7 @@ import datetime
 import subprocess
 from PySide6.QtCore import QObject, Signal, QUrl
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
-from paths import APP_DIR, FROZEN, folder_writable, read_json, read_text, write_text
+from paths import APP_DIR, FROZEN, folder_writable, read_json
 from version import VERSION, REPO, version_tuple
 
 log = logging.getLogger("bible_widget")
@@ -36,7 +36,6 @@ log = logging.getLogger("bible_widget")
 # The override exists only so tests can point a source run at a local server; the exe ignores it.
 _TEST_URL = None if FROZEN else os.environ.get("BIBLE_WIDGET_UPDATE_URL")
 API_URL = _TEST_URL or f"https://api.github.com/repos/{REPO}/releases/latest"
-SETTINGS_FILE = "updates.txt"
 CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 FIRST_CHECK_DELAY_MS = 15 * 1000
 INSTALLER_START_TIMEOUT_S = 20   # the old app waits this long for the installer to report in
@@ -52,32 +51,6 @@ EXE_NAME = "BibleWidget.exe"
 
 def zip_name(version):
     return f"BibleWidget-{version}-win64.zip"
-
-
-class UpdateSettings:
-    """auto=on|off and skip=<tag>, kept in updates.txt next to the other settings."""
-
-    def __init__(self, folder=None):
-        self.path = os.path.join(folder or APP_DIR, SETTINGS_FILE)
-        self.auto = True
-        self.skip = ""
-        try:
-            lines = read_text(self.path).splitlines()  # also with a byte order mark, or in ANSI
-        except OSError:  # none yet, or unreadable: the defaults
-            lines = []
-        for line in lines:
-            key, _, value = line.partition("=")
-            key, value = key.strip().lower(), value.strip()
-            if key == "auto":
-                self.auto = value.lower() != "off"
-            elif key == "skip":
-                self.skip = value
-
-    def save(self):
-        try:
-            write_text(self.path, f"auto={'on' if self.auto else 'off'}\nskip={self.skip}\n")
-        except OSError:
-            log.exception("Could not save update settings")
 
 
 def can_self_update(folder=None):
@@ -144,7 +117,7 @@ class UpdateChecker(QObject):
             log.warning("Update check: unexpected reply")
             self.failed.emit("unexpected reply")
             return
-        if version_tuple(tag) <= version_tuple(VERSION) or (not manual and tag == self.settings.skip):
+        if version_tuple(tag) <= version_tuple(VERSION) or (not manual and tag == self.settings.skip_version):
             log.info("Update check: up to date (latest %s)", tag)
             self.up_to_date.emit()
             return
@@ -312,6 +285,19 @@ def _read_manifest(path):
         return files if isinstance(files, dict) else None
     except (OSError, ValueError, AttributeError):
         return None
+
+
+def inside_app(key):
+    """A manifest entry as a path within the program folder, or None if it is not one: never
+    outside that folder, and not in _internal, which is always replaced whole."""
+    rel = os.path.normpath(key)
+    parts = rel.split(os.sep)
+    if (os.path.isabs(rel) or os.path.splitdrive(rel)[0] or rel.startswith(("\\", "/"))
+            or parts[0] == ".." or parts[0].lower() == "_internal"
+            # Windows drops trailing dots and spaces: "_internal." is _internal too
+            or any(p != p.rstrip(". ") for p in parts)):
+        return None
+    return rel
 
 
 def _merge_index(old_path, new_path, withdrawn=()):
@@ -571,13 +557,9 @@ class _Installer:
         for key in sorted(set(shipped)):
             if key.lower() in ships_any_case:
                 continue  # still shipped, perhaps renamed only in case (Windows folders ignore case)
-            rel = os.path.normpath(key)
-            parts = rel.split(os.sep)
-            if (os.path.isabs(rel) or os.path.splitdrive(rel)[0] or rel.startswith(("\\", "/"))
-                    or parts[0] == ".." or parts[0].lower() == "_internal"
-                    # Windows drops trailing dots and spaces: "_internal." is _internal too
-                    or any(p != p.rstrip(". ") for p in parts)):
-                continue  # never outside the program folder, and _internal is replaced whole
+            rel = inside_app(key)
+            if rel is None:
+                continue
             folder, name = os.path.split(rel)
             if folder == "bibles" and name.endswith(".json") and name != "book_names.json":
                 bibles.add(name[:-len(".json")])
@@ -787,7 +769,10 @@ def _install(inst, wait_pid, version):
             break
         time.sleep(0.25)
     if ok:
-        _remove(started)
+        try:
+            _retry(os.remove, started)  # the new version may still be closing it
+        except OSError:
+            pass
         inst.discard_backup()
         inst.say(f"Update to {version} finished")
         return 0

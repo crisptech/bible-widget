@@ -1,5 +1,5 @@
 """Shared setup for the tests: runs Qt offscreen and points every file the app writes
-(settings, favorites, history, colors, saved images) at a temp folder, so a test run
+(settings, favorites, history, saved images) at a temp folder, so a test run
 never touches your own settings or Pictures folder."""
 
 import os
@@ -71,22 +71,25 @@ def app():
 
 
 def isolate_widget():
-    """Import widget_window with all of its files redirected to TMP. Returns the module."""
+    """Import the app with all of its files redirected to TMP. Returns the app_controller module."""
     app()
-    import colors
-    colors._colors_path = lambda: os.path.join(TMP, "colors.txt")
+    import paths
+    paths.DATA_DIR = TMP
+    import settings
+    settings.forget()
     import share_image
     real_save = share_image.save_card
     share_image.save_card = lambda image, ref, folder=None: real_save(image, ref, folder or pictures())
     import updater
     updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # no network
-    import widget_window as ww
-    ww.APP_DIR = TMP
-    if not hasattr(ww, "real_repair_startup"):  # kept for tests that point APPDATA at a temp folder
-        ww.real_repair_startup = ww.BibleWidget._repair_startup
-    ww.BibleWidget._repair_startup = lambda self: None  # never touch the Startup folder
-    ww.BibleWidget._watch_desktop = lambda self: None
-    return ww
+    import startup
+    if not hasattr(startup, "real_repair"):  # kept for tests that point APPDATA at a temp folder
+        startup.real_repair = startup.repair
+    startup.repair = lambda: None  # never touch the Startup folder
+    import verse_card
+    verse_card.VerseCard._watch_desktop = lambda self: None
+    import app_controller
+    return app_controller
 
 
 def pictures():

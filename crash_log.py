@@ -10,10 +10,11 @@ trace. This records:
 - Windows ending the app: shutdown, signing out, or the console it was started from closing
 - every 10 minutes, in widget.pid, that it is still running and the memory and handles it uses
 
-At the next start, a widget.pid that is still there means the last run never got to quit. Then
-widget.log gets what is known about it: when it started and was last seen running, its memory and
-handles at that time, what crash.log holds, and the crash or hang report Windows made for it, if
-any."""
+At the next start, a widget.pid that is still there means the last run never got to quit. If the PC
+has been started since the widget was last seen running, the restart ended it (a power cut, a
+freeze, a reset), and widget.log says that. Otherwise it gets what is known about the run: when it
+started and was last seen running, its memory and handles at that time, what crash.log holds, and
+the crash or hang report Windows made for it, if any."""
 
 import os
 import sys
@@ -35,7 +36,10 @@ SUMMARY_EVERY_S = 6 * 3600  # how often widget.log gets a "still running" line
 PID_FILE = "widget.pid"
 CRASH_FILE = "crash.log"
 
-_state = {"app_dir": None, "crash_file": None, "started": None, "last_summary": None, "ended": False}
+_state = {"app_dir": None, "crash_file": None, "started": None, "last_summary": None, "ended": False,
+          "marked": None}
+_pid_lock = threading.Lock()  # Windows reports an ending on a thread of its own
+ENDING_S = 60  # Windows ends the app within this time of saying so, unless the shutdown is cancelled
 _console_handler = None  # kept so the callback is not freed while Windows can call it
 
 
@@ -104,17 +108,42 @@ def how_started():
     """The parent program and whether there is a console window, which ends the app when closed."""
     if sys.platform != "win32":
         return ""
-    import ctypes
     parent = None
     try:
         import updater
         parent_pid = _parent_pid(os.getpid())
-        parent = updater._process_exe(parent_pid) if parent_pid else None
+        if parent_pid:
+            created, own = _created(parent_pid), _created(os.getpid())
+            # A "parent" newer than this process is another program that was given its number
+            if created is not None and own is not None and created <= own:
+                parent = updater._process_exe(parent_pid)
     except Exception:  # only a description: never stop the start for it
         parent = None
     console = bool(_kernel32().GetConsoleWindow())
-    started_by = f"started by {os.path.basename(parent)}" if parent else "parent unknown"
+    # Run on Startup's launcher closes as soon as it has started the widget
+    started_by = f"started by {os.path.basename(parent)}" if parent else \
+        "started by a program that has closed since (as Run on Startup does)"
     return started_by + (", with a console window (closing it ends the widget)" if console else ", no console")
+
+
+def _created(pid):
+    """When a process was created, as a number to compare (None if it is gone)."""
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = _kernel32()
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel32.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+            return None
+        return times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def _parent_pid(pid):
@@ -262,13 +291,64 @@ def _parse_pid_file(text):
     return facts
 
 
+# Errors that Windows raises and handles itself, which faulthandler writes down all the same: a
+# call to another program refused because a message was being handled (seen at shutdown and sign-out)
+_HANDLED_ERRORS = ("Windows fatal exception: code 0x8001010d",)
+_CRASH_START_RE = re.compile(r"^(?=Windows fatal exception: |Fatal Python error: )", re.M)
+
+
+def _split_crash_text(text):
+    """(crashes, handled): crash.log's text, without and with only the errors that ended nothing."""
+    crashes, handled = [], []
+    for part in _CRASH_START_RE.split(text):
+        if part.strip():
+            (handled if part.startswith(_HANDLED_ERRORS) else crashes).append(part.strip())
+    return "\n".join(crashes), "\n".join(handled)
+
+
+def _boot_time():
+    """When Windows was started, or None."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    kernel32 = _kernel32()
+    kernel32.GetTickCount64.restype = ctypes.c_ulonglong
+    return datetime.datetime.now() - datetime.timedelta(milliseconds=kernel32.GetTickCount64())
+
+
+def _restarted_since(last_seen):
+    """The time Windows was started, if that was after the local time given (else None)."""
+    boot = _boot_time()
+    try:
+        return boot if boot is not None and boot > datetime.datetime.fromisoformat(last_seen) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _look_up(target, *args):
+    """Read the event log in the background: it can take a second."""
+    threading.Thread(target=target, args=args, daemon=True, name="windows-report").start()
+
+
 def _report_previous(previous, crash_text, written=None):
     facts = _parse_pid_file(previous)
     pid = facts.get("pid")
+    crash_text, handled = _split_crash_text(crash_text)
+    if handled:
+        log.info("crash.log held only errors that Windows handled itself, which end nothing (%s)",
+                 ", ".join(sorted(set(re.findall(r"0x[0-9a-f]+(?=\s*$)", handled, re.M)))))
     if facts.get("ended"):
         log.info("The last run (pid %s) was ended at %s: %s", pid, facts.get("ended_at", "?"), facts["ended"])
         if crash_text:
             log.warning("crash.log:\n%s", crash_text)
+        return None
+    last_seen = facts.get("alive") or written
+    boot = _restarted_since(last_seen)
+    if boot is not None and not crash_text:
+        seen = f", last seen running {last_seen} ({facts['resources']})" if facts.get("resources") else f", seen {last_seen}"
+        log.info("The last run (pid %s%s) ended because the PC was restarted: Windows started at %s. The widget "
+                 "did not crash.", pid if pid else "?", seen, boot.isoformat(timespec="seconds"))
+        _look_up(_log_restart, pid, facts.get("started") or written, last_seen)
         return None
     lines = [f"The last run (pid {pid if pid else '?'}) ended without quitting: it crashed, hung or was ended "
              "from outside."]
@@ -285,10 +365,8 @@ def _report_previous(previous, crash_text, written=None):
     report = "\n".join(lines)
     log.warning("%s", report)
     if pid:
-        # Windows' own crash or hang report, found by the process number; looked up in the
-        # background, since reading the event log can take a second
-        threading.Thread(target=_log_windows_report, args=(pid, facts.get("started") or written), daemon=True,
-                         name="windows-report").start()
+        # Windows' own crash or hang report, found by the process number
+        _look_up(_log_windows_report, pid, facts.get("started") or written)
     return report
 
 
@@ -299,11 +377,14 @@ def heartbeat():
         return
     found = resources()
     described = _describe_resources(found)
-    try:
-        write_text(os.path.join(_state["app_dir"], PID_FILE),
-                   f"{os.getpid()}\nstarted={_state['started']}\nalive={_now()}\nresources={described}\n")
-    except OSError:
-        pass
+    with _pid_lock:
+        if _state["marked"] is not None and time.monotonic() - _state["marked"] < ENDING_S:
+            return  # being ended: widget.pid says why, and must go on saying it
+        try:
+            write_text(os.path.join(_state["app_dir"], PID_FILE),
+                       f"{os.getpid()}\nstarted={_state['started']}\nalive={_now()}\nresources={described}\n")
+        except OSError:
+            pass
     if time.monotonic() - _state["last_summary"] >= SUMMARY_EVERY_S:
         _state["last_summary"] = time.monotonic()
         log.info("Still running: %s", described)
@@ -315,11 +396,17 @@ def mark_ended(reason):
     log.warning("Ending: %s", reason)
     if _state["app_dir"] is None or _state["ended"]:
         return
+    _state["marked"] = time.monotonic()
+    # Waits for a "still running" note being written just now, but never holds Windows up for long
+    held = _pid_lock.acquire(timeout=2)
     try:
         write_text(os.path.join(_state["app_dir"], PID_FILE),
                    f"{os.getpid()}\nstarted={_state['started']}\nended_at={_now()}\nended={reason}\n")
     except OSError:
         pass
+    finally:
+        if held:
+            _pid_lock.release()
 
 
 def end_run(reason, app_dir=None):
@@ -345,39 +432,69 @@ _EVENT_ID_RE = re.compile(r"<EventID[^>]*>(\d+)</EventID>")
 _TIME_RE = re.compile(r"<TimeCreated SystemTime=['\"]([^'\"]+)['\"]")
 
 
-def windows_reports(pid, days=14, runner=None):
-    """Windows' crash (event 1000) and hang (1002) reports for a process number, newest first:
-    [{"kind", "time", "app", "module", "code", ...}]."""
+def _events(channel, query, count, runner=None):
+    """Windows event log records, newest first: [{"id", "time", "data": {name: value}}]."""
     if sys.platform != "win32" and runner is None:
         return []
-    query = ("*[System[(EventID=1000 or EventID=1002) and "
-             f"TimeCreated[timediff(@SystemTime) <= {days * 86400 * 1000}]]]")
-    command = ["wevtutil", "qe", "Application", f"/q:{query}", "/f:xml", "/rd:true", "/c:200"]
+    command = ["wevtutil", "qe", channel, f"/q:{query}", "/f:xml", "/rd:true", f"/c:{count}"]
     try:
-        if runner is not None:
-            out = runner(command)
-        else:
-            out = subprocess.run(command, capture_output=True, timeout=30,
-                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8", "replace")
+        out = (runner or _run)(command)
     except (OSError, subprocess.SubprocessError):
         return []
     found = []
     for event in _EVENT_RE.findall(out or ""):
-        data = {name: html.unescape(value or "") for name, value in _DATA_RE.findall(event)}
+        event_id, created = _EVENT_ID_RE.search(event), _TIME_RE.search(event)
+        found.append({"id": int(event_id.group(1)) if event_id else 0, "time": created.group(1) if created else "",
+                      "data": {name: html.unescape(value or "") for name, value in _DATA_RE.findall(event)}})
+    return found
+
+
+def _run(command):
+    return subprocess.run(command, capture_output=True, timeout=30,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8", "replace")
+
+
+def windows_reports(pid, days=14, runner=None):
+    """Windows' crash (event 1000) and hang (1002) reports for a process number, newest first:
+    [{"kind", "time", "app", "module", "code", ...}]."""
+    query = ("*[System[(EventID=1000 or EventID=1002) and "
+             f"TimeCreated[timediff(@SystemTime) <= {days * 86400 * 1000}]]]")
+    found = []
+    for event in _events("Application", query, 200, runner):
+        data = event["data"]
         try:
-            event_pid = int(data.get("ProcessId", ""), 16)
+            if int(data.get("ProcessId", ""), 16) != pid:
+                continue
         except ValueError:
             continue
-        if event_pid != pid:
-            continue
-        event_id = _EVENT_ID_RE.search(event)
-        created = _TIME_RE.search(event)
-        found.append({"kind": "crash" if event_id and event_id.group(1) == "1000" else "hang",
-                      "time": created.group(1) if created else "",
+        found.append({"kind": "crash" if event["id"] == 1000 else "hang", "time": event["time"],
                       "app": data.get("AppName", ""), "module": data.get("ModuleName", ""),
                       "code": data.get("ExceptionCode", ""), "offset": data.get("FaultingOffset", ""),
                       "path": data.get("AppPath") or data.get("ExeFileName", "")})
     return found
+
+
+def unexpected_restarts(since, runner=None):
+    """Windows' records of starting again without having been shut down (Kernel-Power 41 and
+    EventLog 6008), newest first, from the UTC time given (as _utc returns it)."""
+    query = ("*[System[Provider[@Name='Microsoft-Windows-Kernel-Power' or @Name='EventLog'] and "
+             f"(EventID=41 or EventID=6008) and TimeCreated[@SystemTime>='{since}.000Z']]]")
+    return _events("System", query, 20, runner)
+
+
+def _log_restart(pid, started, last_seen):
+    """What Windows recorded about the restart that ended the last run."""
+    if pid and any(r["time"][:19] >= _utc(started or "") for r in windows_reports(pid)):
+        _log_windows_report(pid, started)  # it did crash, before the restart
+        return
+    records = unexpected_restarts(_utc(last_seen))
+    if not records:
+        log.info("Windows recorded that restart as a normal one.")
+        return
+    codes = [r["data"].get("BugcheckCode", "0") for r in records if r["id"] == 41]
+    code = next((int(c) for c in codes if c.isdigit() and int(c)), 0)
+    log.info("Windows recorded that the PC went down without being shut down: %s.",
+             f"a blue screen, stop code 0x{code:x}" if code else "a power cut, a freeze or the reset button")
 
 
 def _log_windows_report(pid, started=None):

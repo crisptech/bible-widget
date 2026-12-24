@@ -1,8 +1,29 @@
 # Changelog
 
-## Unreleased
+## v2.2.0 (2026-12-23)
 
-- Changed: Pure Tech is now Crisp Tech. The license, author details and about text name Crisp Tech, and links point to github.com/crisptech, where the project now lives (old links still forward). The update check asks crisptech/bible-widget directly.
+### Added
+- **Installer**: `BibleWidget-<version>-setup.exe` installs for you alone, without admin rights, with a Start menu entry and a normal uninstall. Updates from inside the app keep working, and uninstalling keeps your settings, favorites and history unless you say otherwise. The portable zip stays, and works as before.
+- **Settings window**: translation, how often the verse changes, menu language, Run on Startup, snapping, colors, updates, version and stats in one place, in all 29 menu languages. Every change applies at once. Open it from the tray menu or by right-clicking the widget.
+- **Send Feedback** and **Open Settings Folder** buttons in Settings, About.
+
+### Changed
+- **Shorter tray menu**: 8 entries instead of 17. The rest is in Settings.
+- **One settings file**: `settings.json` replaces six text files. Your settings are brought over at the first start, and the old files are left as they were.
+- **License**: the app's own code is now under the Unlicense instead of CC0. Both put it in the public domain; the Unlicense is also an approved open source license. The Bible texts keep their own licenses.
+
+### Fixed
+- **Russian Bible**: about 900 verses were missing, so the verses after them had the wrong numbers, and many words were run together. It is now the complete Synodal text from eBible.org, all 31,169 verses. Its psalms are numbered as in printed Russian Bibles (Psalm 22 is "Господь – Пастырь мой"), and the Russian prayers come from it too: Solomon's Prayer started two verses late.
+- **Crash log blamed the widget for PC restarts**: when Windows restarts or loses power without shutting down, `widget.log` now says that instead of reporting a crash. It also no longer reports a harmless message Windows leaves behind when it shuts down, and no longer misses why Windows ended the widget if that happened at the moment of a regular check.
+- **Favorites and history could be lost**: if another program (a backup or sync tool) held the file open while the widget started, the next save replaced it with an almost empty one. The file is now kept.
+- **Update leftovers**: an update could leave an empty `.update-started-` file behind if the new version was slow to let go of it.
+
+### Measured
+- Installing, updating, rolling back and uninstalling pass 15 of 15 scenarios with real builds, including the update from 2.1.0 with its settings.
+- Start time and memory are the same as in 2.1.0: 0.34 s and 71 MB, against 0.35 s and 72 MB on the same PC.
+
+### Name
+- Pure Tech is now Crisp Tech. The license, author details and about text name Crisp Tech, and links point to github.com/crisptech, where the project now lives (old links still forward). The update check asks crisptech/bible-widget directly.
 
 ## v2.1.0 (2026-11-12)
 

@@ -1,76 +1,23 @@
-"""The About window (version, link, update settings) and the Update Available window."""
+"""The Update Available window: release notes, and downloading and starting an update."""
 
 import os
 import tempfile
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QTextBrowser,
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser,
     QProgressBar, QApplication
 )
 from PySide6.QtGui import QFont, QDesktopServices
 from PySide6.QtCore import Qt, QUrl
-from version import VERSION, REPO, RELEASES_URL
+from version import VERSION, RELEASES_URL
 import updater
 
 
-class AboutWindow(QDialog):
-    def __init__(self, widget):
-        super().__init__()
-        self._widget = widget
-        tr = widget._s
-        self.setWindowTitle(tr("About Bible Widget"))
-        self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
-        self.setMinimumWidth(380)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 16)
-        layout.setSpacing(8)
-        top = QHBoxLayout()
-        icon = QLabel()
-        icon.setPixmap(QApplication.windowIcon().pixmap(56, 56))
-        top.addWidget(icon)
-        title = QVBoxLayout()
-        name = QLabel("Bible Widget")
-        font = QFont("Segoe UI", 16)
-        font.setWeight(QFont.DemiBold)
-        name.setFont(font)
-        title.addWidget(name)
-        title.addWidget(QLabel(tr("Version {version}").format(version=VERSION)))
-        top.addLayout(title, 1)
-        layout.addLayout(top)
-
-        link = QLabel(f'<a href="https://github.com/{REPO}">github.com/{REPO}</a> &nbsp;·&nbsp; Crisp Tech')
-        link.setOpenExternalLinks(True)
-        layout.addWidget(link)
-        layout.addSpacing(6)
-
-        self.auto = QCheckBox(tr("Check for updates automatically"))
-        self.auto.setChecked(widget._update_settings.auto)
-        self.auto.toggled.connect(widget._set_auto_update)
-        layout.addWidget(self.auto)
-
-        self.status = QLabel()
-        layout.addWidget(self.status)
-
-        buttons = QHBoxLayout()
-        buttons.addStretch(1)
-        check = QPushButton(tr("Check for Updates"))
-        check.clicked.connect(lambda: widget._check_for_updates(manual=True))
-        buttons.addWidget(check)
-        close = QPushButton(tr("Close"))
-        close.clicked.connect(self.close)
-        buttons.addWidget(close)
-        layout.addLayout(buttons)
-
-    def set_status(self, text):
-        self.status.setText(text)
-
-
 class UpdateWindow(QDialog):
-    def __init__(self, widget, release):
+    def __init__(self, controller, release):
         super().__init__()
-        self._widget = widget
+        self._controller = controller
         self._release = release
-        tr = widget._s
+        tr = controller.tr
         self._tr = tr
         self.setWindowTitle(tr("Update Available"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
@@ -133,7 +80,7 @@ class UpdateWindow(QDialog):
         # Only the window that started a download hears how it ended (the checker is shared)
         if on == self._downloading:
             return
-        checker = self._widget._updater
+        checker = self._controller.updater
         for signal, slot in ((checker.progress, self._on_progress), (checker.downloaded, self._on_downloaded),
                              (checker.download_failed, self._on_failed)):
             if on:
@@ -145,20 +92,20 @@ class UpdateWindow(QDialog):
     def _stop_download(self):
         if self._downloading:
             self._listen(False)
-            self._widget._updater.cancel()
+            self._controller.updater.cancel()
 
     def _open_page(self):
         QDesktopServices.openUrl(QUrl(self._release.get("page") or RELEASES_URL))
 
     def _skip_version(self):
-        self._widget._update_settings.skip = self._release["tag"]
-        self._widget._update_settings.save()
-        if (self._widget._available_update or {}).get("tag") == self._release["tag"]:
-            self._widget._clear_update()  # not a newer release found since this window opened
+        self._controller.settings.skip_version = self._release["tag"]
+        self._controller.settings.save()
+        if (self._controller.available_update or {}).get("tag") == self._release["tag"]:
+            self._controller.clear_update()  # not a newer release found since this window opened
         self.close()
 
     def _update_now(self):
-        if self._widget._updater.busy():
+        if self._controller.updater.busy():
             return
         for b in (self.go, self.later, self.skip):
             b.setEnabled(False)
@@ -171,7 +118,7 @@ class UpdateWindow(QDialog):
             self._on_failed(str(e))
             return
         self._listen(True)
-        self._widget._updater.download(self._release, folder)
+        self._controller.updater.download(self._release, folder)
 
     def _on_progress(self, got, total):
         if total > 0:
@@ -196,7 +143,7 @@ class UpdateWindow(QDialog):
             folder = os.path.dirname(path)
             updater._remove(folder if os.path.basename(folder).startswith(updater.DOWNLOAD_PREFIX) else path)
         if started or self.quit_when_done:
-            self._widget._exit_app("closing for the update" if started else "Exit was chosen during the update")
+            self._controller.exit_app("closing for the update" if started else "Exit was chosen during the update")
         else:
             self._on_failed(None)
 

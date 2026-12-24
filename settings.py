@@ -1,0 +1,136 @@
+"""Your settings, in one file: settings.json in the data folder.
+
+Versions before 2.2.0 kept them in six text files. The first start of a newer version reads those
+once and leaves them where they are. A value that makes no sense falls back to its default without
+touching the others, and settings a newer version added are kept as they are."""
+
+import os
+import logging
+from paths import SavedFile, data_path, read_text
+
+log = logging.getLogger("bible_widget")
+
+FILE = "settings.json"
+RANDOM = "random"  # translation: a different Bible each time
+MODES = ("hourly", "daily", "random")
+CORNERS = ("tl", "tr", "bl", "br")
+
+
+def _is_position(value):
+    return value is None or (isinstance(value, (list, tuple)) and len(value) == 2
+                             # a real screen position, not a typing error that Qt can't hold
+                             and all(type(n) is int and abs(n) < 10 ** 6 for n in value))
+
+
+def _is_colors(value):
+    return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
+
+
+# name: (default, whether a value read from the file can be used)
+FIELDS = {
+    "translation": (RANDOM, lambda v: isinstance(v, str) and bool(v)),
+    "language": ("en", lambda v: isinstance(v, str) and bool(v)),
+    "mode": ("hourly", lambda v: v in MODES),
+    "corner": ("tr", lambda v: v in CORNERS),
+    "screen": ("", lambda v: isinstance(v, str)),
+    "snap": (True, lambda v: isinstance(v, bool)),
+    "free_position": (None, _is_position),
+    "colors": ({}, _is_colors),
+    "auto_update": (True, lambda v: isinstance(v, bool)),
+    "skip_version": ("", lambda v: isinstance(v, str)),
+}
+
+
+class Settings:
+    def __init__(self, path=None):
+        path = path or data_path(FILE)
+        self._file = SavedFile(path)
+        self._other = {}  # what is in the file that this version does not know
+        for name, (default, _) in FIELDS.items():
+            setattr(self, name, dict(default) if isinstance(default, dict) else default)
+        data = self._file.load(lambda d: isinstance(d, dict))
+        if data is not None:
+            self._take(data)
+            self._other = {k: v for k, v in data.items() if k not in FIELDS}
+            return
+        imported = read_old_files(os.path.dirname(path))
+        if imported:
+            self._take(imported)
+            log.info("Settings from an earlier version brought into %s: %s", FILE, ", ".join(sorted(imported)))
+            if not self._file.blocked:  # settings.json is there but can't be opened: leave it alone for now
+                self.save()
+
+    def _take(self, data):
+        for name, (_, valid) in FIELDS.items():
+            if name not in data:
+                continue
+            try:
+                ok = valid(data[name])
+            except TypeError:  # a list where a word belongs
+                ok = False
+            if ok:
+                setattr(self, name, data[name])
+            else:
+                log.warning("%s: %s can't be %r; using the default", FILE, name, data[name])
+
+    def save(self):
+        values = {name: getattr(self, name) for name in FIELDS}
+        return self._file.save({**values, **self._other})
+
+
+def read_old_files(folder):
+    """The settings of 2.1.0 and older, from the text files in `folder`, which are only read."""
+    def lines(name):
+        try:
+            return [line.strip() for line in read_text(os.path.join(folder, name)).splitlines()]
+        except OSError:
+            return []
+
+    def pairs(name):
+        return [(k.strip(), v.strip()) for k, sep, v in (line.partition("=") for line in lines(name))
+                if sep and not k.startswith("#")]
+    found = {}
+    for name in ("translation", "language", "mode"):
+        value = "\n".join(lines(name + ".txt")).strip()
+        if value and (name != "mode" or value in MODES):
+            found[name] = value
+    corner = lines("corner.txt")  # corner, screen, on or off, x,y
+    if corner and corner[0] in CORNERS:
+        found["corner"] = corner[0]
+    if len(corner) >= 2:
+        found["screen"] = corner[1]
+    if len(corner) >= 3:
+        found["snap"] = corner[2] != "off"
+    if len(corner) >= 4:
+        try:
+            position = [int(n) for n in corner[3].split(",")]
+        except ValueError:
+            position = None
+        if position is not None and _is_position(position):
+            found["free_position"] = position
+    colors = dict(pairs("colors.txt"))
+    if colors:
+        found["colors"] = colors
+    for key, value in pairs("updates.txt"):
+        if key.lower() == "auto":
+            found["auto_update"] = value.lower() != "off"
+        elif key.lower() == "skip" and value:
+            found["skip_version"] = value
+    return found
+
+
+_current = None
+
+
+def current():
+    """The app's settings, read on first use."""
+    global _current
+    if _current is None:
+        _current = Settings()
+    return _current
+
+
+def forget():
+    """Read the file again on next use (tests and the self-test, which change the data folder)."""
+    global _current
+    _current = None

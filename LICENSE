@@ -1,6 +1,31 @@
-<a href="https://github.com/crisptech/bible-widget">Bible Widget</a> by <a href="https://github.com/crisptech">Crisp Tech</a> is marked <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a><img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/zero.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
+This is free and unencumbered software released into the public domain.
 
-The CC0 mark covers the app's own code, icons and menu text. It does not cover the Bible texts, the language names, or the software the download is built with, which keep their own terms, listed below. The prayers in `prayers/prayers.json` are passages from the Bibles below.
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <https://unlicense.org/>
+
+---
+
+The above covers [Bible Widget](https://github.com/crisptech/bible-widget) by [Crisp Tech](https://github.com/crisptech): the app's own code, icons and menu text. It does not cover the Bible texts, the language names, or the software the download is built with, which keep their own terms, listed below. The prayers in `prayers/prayers.json` are passages from the Bibles below.
 
 ## Bible texts
 
@@ -34,7 +59,7 @@ Public domain: published before 1930 and old enough that the translators' rights
 | `fa_opv` | Old Persian Version (1895) | eBible.org `pesOPV` |
 | `pl_gdanska` | Biblia Gdańska (1881) | CrossWire `PolGdanska` |
 | `pt_almeida` | Almeida (1911) | CrossWire `PorAlmeida1911` |
-| `ru_synodal` | Synodal Translation (1876) | thiagobodruk/bible |
+| `ru_synodal` | Synodal Translation (1876) | eBible.org `russyn` |
 | `es_rvr` | Reina-Valera (1909) | thiagobodruk/bible |
 | `sv_1917` | Bibeln (1917) | CrossWire `Swe1917` |
 | `tl_angbiblia` | Ang Biblia (1905) | CrossWire `TagAngBiblia` |
@@ -82,13 +107,13 @@ Sources: eBible.org (https://ebible.org), the CrossWire Bible Society (https://c
 ## Menu text
 
 - Language names come from the Unicode Common Locale Data Repository (CLDR 49), © Unicode, Inc., under the Unicode License v3: `licenses/Unicode-3.0.txt`.
-- OK, Cancel, Apply, Close and Reset to Defaults use Qt's own translations, which are part of Qt (below).
+- OK, Cancel, Close and Reset to Defaults use Qt's own translations, which are part of Qt (below).
 - Bible book names in the menus come from the book name lists of these Bibles' sources (eBible.org, CrossWire and thiagobodruk/bible).
 - The rest of the menu text in languages other than English is machine translated. Corrections are welcome: https://github.com/crisptech/bible-widget/issues
 
 ## Software in the download
 
-The download (`BibleWidget-<version>-win64.zip`) is built from:
+The download (`BibleWidget-<version>-win64.zip`, and the installer `BibleWidget-<version>-setup.exe`, made with Inno Setup) is built from:
 
 - Python 3.13, under the Python Software Foundation License, with the libraries it lists (libffi among them): `licenses/Python.txt`.
 - Qt 6.10 and Qt for Python (PySide6 and Shiboken6 6.10.1), under the GNU Lesser General Public License v3, which builds on the GNU General Public License v3: `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0.txt`. They are used unchanged. Qt's libraries sit in the download's `_internal` folder; PySide6's Python part is packed into `BibleWidget.exe`. To use your own build of them, rebuild the download from this app's source code (https://github.com/crisptech/bible-widget, with `build.py`). Their source code is at https://download.qt.io/official_releases/qt/6.10/ and https://download.qt.io/official_releases/QtForPython/pyside6/. The third-party code inside Qt (HarfBuzz, FreeType, libpng, PCRE2, zlib and others) is listed with its licenses in `licenses/Qt-third-party.txt`.

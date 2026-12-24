@@ -1,21 +1,54 @@
 """Where the app's files live.
 
-Running from source, that is this folder. In the standalone build (BibleWidget.exe), it is the
-folder holding the exe, so bibles/, prayers/ and the settings files sit next to it and stay
-editable."""
+APP_DIR is the program: the source folder, or the folder holding BibleWidget.exe, with bibles/ and
+prayers/ next to it. DATA_DIR is what is yours: settings, favorites, history and logs. Running from
+source or from the unzipped download they are the same folder, so the whole app can be moved in one
+piece. A copy put in place by the installer (which leaves INSTALLED_MARK next to the exe) keeps your
+files in %LOCALAPPDATA%\\Bible Widget, where uninstalling leaves them alone."""
 
 import os
 import sys
 import json
 import time
+import logging
+import datetime
 
 FROZEN = getattr(sys, "frozen", False)
 APP_DIR = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
+INSTALLED_MARK = "installed.txt"
 _ANSI = "mbcs" if sys.platform == "win32" else "latin-1"  # Windows' own code page
+log = logging.getLogger("bible_widget")
+
+
+def is_installed(app_dir=None):
+    """True for a copy the installer put in place."""
+    return os.path.isfile(os.path.join(app_dir or APP_DIR, INSTALLED_MARK))
+
+
+def _data_dir(app_dir):
+    if not is_installed(app_dir):
+        return app_dir
+    local = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    return os.path.join(local, "Bible Widget")
+
+
+DATA_DIR = _data_dir(APP_DIR)
 
 
 def app_path(*parts):
     return os.path.join(APP_DIR, *parts)
+
+
+def data_path(*parts):
+    """Always looked up here, so tests can point DATA_DIR at a temp folder."""
+    return os.path.join(DATA_DIR, *parts)
+
+
+def make_data_dir():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+    except OSError:
+        pass  # reported once the tray icon is up (folder_writable)
 
 
 def write_text(path, text, encoding="utf-8", newline=None):
@@ -68,9 +101,68 @@ def read_json(path):
     return json.loads(read_text(path))
 
 
+class SavedFile:
+    """A JSON file of yours that the app reads once and then writes. Its contents are never lost to
+    a problem: one that can't be understood, or can't be opened just then, is moved aside as
+    <name>.damaged-<date> before anything is written in its place."""
+
+    def __init__(self, path):
+        self.path = path
+        self.blocked = False  # a file is there that could not be read
+
+    def load(self, valid):
+        """The file's contents, or None if there are none; `valid(data)` says if they make sense."""
+        for attempt in range(10):
+            try:
+                data = read_json(self.path)  # also with a byte order mark, or saved in ANSI
+                if valid(data):
+                    return data
+                log.warning("%s does not hold what it should", os.path.basename(self.path))
+                self._keep_aside()
+                return None
+            except FileNotFoundError:
+                return None
+            except (ValueError, RecursionError):  # RecursionError: nested too deep to read
+                log.exception("Could not read %s", os.path.basename(self.path))
+                self._keep_aside()
+                return None
+            except OSError:  # a backup or sync tool has it open: it usually lets go in a moment
+                if attempt == 9:
+                    log.exception("Could not open %s", os.path.basename(self.path))
+                    self.blocked = True
+                else:
+                    time.sleep(0.1)
+        return None
+
+    def _keep_aside(self):
+        kept = f"{self.path}.damaged-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}"
+        self.blocked = True
+        try:
+            os.replace(self.path, kept)
+            self.blocked = False
+            log.warning("Kept %s as %s", os.path.basename(self.path), os.path.basename(kept))
+        except FileNotFoundError:
+            self.blocked = False
+        except OSError:
+            log.exception("Could not keep a copy of %s", os.path.basename(self.path))
+
+    def save(self, data):
+        if self.blocked:
+            self._keep_aside()
+            if self.blocked:
+                return False  # still can't be moved: leave it rather than overwrite it
+        try:
+            # In one step: a crash never leaves a half-written file
+            write_text(self.path, json.dumps(data, ensure_ascii=False, indent=1))
+            return True
+        except OSError:
+            log.exception("Could not save %s", os.path.basename(self.path))
+            return False
+
+
 def folder_writable(folder=None):
-    """True if a file can be created in `folder` (the app folder by default). Settings live
-    there, so a folder that can't be written (such as Program Files) can't keep them.
+    """True if a file can be created in `folder` (the app folder by default). In the unzipped
+    download settings live there, so one that can't be written (Program Files) can't keep them.
     (Not tempfile: on Windows it retries "access denied" almost endlessly, and would hang here.)"""
     probe = os.path.join(folder or APP_DIR, f".write-test-{os.getpid()}")
     try:

@@ -1,13 +1,11 @@
 """Finding verses (by reference or by words) and the favorites / history lists."""
 
-import os
 import re
-import json
 import logging
 import datetime
 import unicodedata
 import bible_loader as bl
-from paths import read_json, write_text
+from paths import SavedFile
 
 log = logging.getLogger("bible_widget")
 
@@ -486,42 +484,12 @@ class VerseList:
     def __init__(self, path, cap=None):
         self.path = path
         self.cap = cap
-        self.entries = self._load()
-
-    def _load(self):
-        try:
-            data = read_json(self.path)  # also with a byte order mark, or saved in ANSI
-            if isinstance(data, list):
-                return [e for e in data if isinstance(e, dict)
+        self._file = SavedFile(path)
+        self.entries = [e for e in self._file.load(lambda data: isinstance(data, list)) or [] if isinstance(e, dict)
                         and all(isinstance(e.get(k), str) for k in ("ref", "text", "translation"))]
-            self._keep_damaged()
-        except FileNotFoundError:
-            pass
-        except (ValueError, RecursionError):  # RecursionError: nested too deep to read
-            log.exception("Could not read %s", os.path.basename(self.path))
-            self._keep_damaged()
-        except OSError:
-            log.exception("Could not read %s; starting with an empty list", os.path.basename(self.path))
-        return []
-
-    def _keep_damaged(self):
-        """Move an unreadable file aside before the next save would overwrite it, so the saved
-        verses in it can still be recovered by hand."""
-        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        kept = f"{self.path}.damaged-{stamp}"
-        try:
-            os.replace(self.path, kept)
-            log.warning("Kept the unreadable %s as %s; starting with an empty list",
-                        os.path.basename(self.path), os.path.basename(kept))
-        except OSError:
-            log.exception("Could not keep a copy of %s", os.path.basename(self.path))
 
     def _save(self):
-        try:
-            # In one step: a crash never leaves a half-written file
-            write_text(self.path, json.dumps(self.entries, ensure_ascii=False, indent=1))
-        except OSError:
-            log.exception("Could not save %s", os.path.basename(self.path))
+        self._file.save(self.entries)
 
     def find_index(self, ref, translation):
         for i, e in enumerate(self.entries):

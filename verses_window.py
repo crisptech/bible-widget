@@ -71,11 +71,11 @@ def _marked_html(query, text):
 class VersesWindow(QWidget):
     TABS = ("find", "favorites", "history")
 
-    def __init__(self, widget):
-        """`widget` is the BibleWidget: it shows passages and owns the favorites/history lists."""
+    def __init__(self, controller):
+        """`controller` is the AppController: it shows passages and owns the favorites/history lists."""
         super().__init__()
-        self._widget = widget
-        tr = widget._s
+        self._controller = controller
+        tr = controller.tr
         self._tr = tr
         self.setWindowTitle(f"Bible Widget - {tr('Verses')}")
         self.setMinimumSize(560, 420)
@@ -177,7 +177,7 @@ class VersesWindow(QWidget):
         self.translation = QComboBox()
         for abbr, name, _ in get_available_translations():
             self.translation.addItem(name, abbr)
-        current = self._widget._translation or self._widget._shown_translation
+        current = self._controller.translation or self._controller.shown_translation
         index = self.translation.findData(current)
         if index < 0:  # a translation taken out since: its replacement
             index = self.translation.findData(REPLACED.get(current, current) or "en_kjv")
@@ -242,11 +242,11 @@ class VersesWindow(QWidget):
         abbr = self.translation.currentData()
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            kind, results, passage = verses.find(text, abbr, fits=self._widget._fits, limit=200)
+            kind, results, passage = verses.find(text, abbr, fits=self._controller.card.fits, limit=200)
         except Exception:
             # Measuring passages puts trial text on the widget: put its own passage back
             log.exception("Find failed for %r", text)
-            self._widget._redisplay()
+            self._controller.card.redisplay()
             kind, results, passage = "words", [], None
         finally:
             QApplication.restoreOverrideCursor()
@@ -280,31 +280,31 @@ class VersesWindow(QWidget):
         if first is not None:
             self.find_tree.setCurrentItem(first)
             self.find_tree.scrollToItem(first, QAbstractItemView.PositionAtCenter)
-        self._widget.show_passage(ref, text, abbr)
+        self._controller.show_passage(ref, text, abbr)
 
     def _show(self, item):
         if item is not None:
-            self._widget.show_passage(*item.data(0, ROLE))
+            self._controller.show_passage(*item.data(0, ROLE))
 
     def _favorite(self, item):
         if item is not None:
             ref, text, abbr = item.data(0, ROLE)
-            self._widget._favorites.add(ref, text, abbr)
+            self._controller.favorites.add(ref, text, abbr)
             self.refresh()
 
     def _remove_favorite(self, item):
         if item is not None:
             ref, _, abbr = item.data(0, ROLE)
-            self._widget._favorites.remove(ref, abbr)
+            self._controller.favorites.remove(ref, abbr)
             self.refresh()
 
     def _save_image(self, item):
         if item is not None:
-            self._widget._save_image(*item.data(0, ROLE))
+            self._controller.save_image(*item.data(0, ROLE))
 
     def _copy(self, item):
         if item is not None:
-            self._widget._copy_verse(item.data(0, ROLE))
+            self._controller.copy_verse(item.data(0, ROLE))
 
     def _confirm_clear(self):
         """Ask before History is emptied; Cancel is the default answer."""
@@ -319,16 +319,15 @@ class VersesWindow(QWidget):
         return box.clickedButton() is clear
 
     def _clear_history(self):
-        if not self._widget._history.entries or not self._confirm_clear():
+        if not self._controller.history.entries or not self._confirm_clear():
             return
-        self._widget._history.clear()
-        self._widget._history_pos = 0
+        self._controller.clear_history()
         self.refresh()
 
     def refresh(self):
         entries = lambda store: [(e["ref"], e["text"], e["translation"]) for e in store.entries]
-        self._fill(self.favorites_tree, entries(self._widget._favorites))
-        self._fill(self.history_tree, entries(self._widget._history))
+        self._fill(self.favorites_tree, entries(self._controller.favorites))
+        self._fill(self.history_tree, entries(self._controller.history))
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:

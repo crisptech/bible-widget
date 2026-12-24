@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## v2.4.0 (2026-12-24)
+
+### Added
+- **A pop-up when you add or remove a favorite**: it names the verse, shows over the window you clicked in, and goes away by itself. The app draws it, so you also see it while Windows' notifications are off. In all 29 menu languages.
+
+### Changed
+- **Remove from Favorites**: in Find and History, the button and the right-click menu now say this for a verse that is already a favorite, and remove it. Before, they always said Add to Favorites.
 
 ### Fixed
 - **Harmless Windows message logged as a crash report**: Windows can raise error 0x8001010d and handle it itself while the widget carries on. After a normal stop, the next start wrote it to `widget.log` as a warning, "Windows fatal exception". It is now one plain line that says it ended nothing. Real errors are still reported.
+
+### Proof
+- 24 new checks for the pop-up and the buttons: 14 of them fail on 2.3.1. The pop-up fits in every menu language, lets clicks through and leaves the keyboard where it was.
+- 959 checks in the test suite pass (932 in the last version), 0 fail.
 
 ## v2.3.1 (2026-12-24)
 

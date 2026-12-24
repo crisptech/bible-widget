@@ -123,7 +123,7 @@ R.check("right-click menu on Find", labels == ["Show on Widget", "Add to Favorit
         labels)
 
 # Add to favorites from Find, then Delete removes it on the Favorites tab
-vw._favorite(vw.find_tree.currentItem())
+vw._toggle_favorite(vw.find_tree.currentItem())
 R.check("add a favorite from Find", len(w.favorites.entries) == 1)
 vw.show_tab("favorites"); qt.processEvents()
 R.check("Favorites tab lists it", vw.favorites_tree.topLevelItemCount() == 1)

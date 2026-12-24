@@ -77,6 +77,7 @@ class VersesWindow(QWidget):
         self._controller = controller
         tr = controller.tr
         self._tr = tr
+        self._favorite_buttons = []  # (list, button): each says what it does with the selected verse
         self.setWindowTitle(f"Bible Widget - {tr('Verses')}")
         self.setMinimumSize(560, 420)
 
@@ -108,12 +109,13 @@ class VersesWindow(QWidget):
         header.setStretchLastSection(False)
         # Activated = double-click or Enter on a row
         tree.itemActivated.connect(lambda item, _: self._show(item))
+        tree.currentItemChanged.connect(lambda *_: self._update_favorite_buttons())
         tree.setItemDelegateForColumn(1, MarkedTextDelegate(tree))
         tree.setContextMenuPolicy(Qt.CustomContextMenu)
         tree.customContextMenuRequested.connect(lambda pos: self._row_menu(tree, kind, pos))
         QShortcut(QKeySequence.Copy, tree, lambda: self._copy(tree.currentItem()), context=Qt.WidgetShortcut)
         if kind == "favorites":
-            QShortcut(QKeySequence.Delete, tree, lambda: self._remove_favorite(tree.currentItem()),
+            QShortcut(QKeySequence.Delete, tree, lambda: self._toggle_favorite(tree.currentItem()),
                       context=Qt.WidgetShortcut)
         return tree
 
@@ -122,14 +124,22 @@ class VersesWindow(QWidget):
         item = tree.currentItem
         actions = [("Show on Widget", lambda: self._show(item()))]
         if kind != "favorites":
-            actions.append(("Add to Favorites", lambda: self._favorite(item())))
+            actions.append((self._favorite_label(tree), lambda: self._toggle_favorite(item())))
         actions += [
             ("Copy Verse", lambda: self._copy(item())),
             ("Save as Image", lambda: self._save_image(item())),
         ]
         if kind == "favorites":
-            actions.append(("Remove", lambda: self._remove_favorite(item())))
+            actions.append(("Remove", lambda: self._toggle_favorite(item())))
         return actions
+
+    def _favorite_label(self, tree):
+        item = tree.currentItem()
+        return self._controller.favorite_label(item.data(0, ROLE) if item is not None else None)
+
+    def _update_favorite_buttons(self):
+        for tree, button in self._favorite_buttons:
+            button.setText(self._tr(self._favorite_label(tree)))
 
     def _row_menu(self, tree, kind, pos):
         item = tree.itemAt(pos)
@@ -195,7 +205,7 @@ class VersesWindow(QWidget):
         v.addWidget(self.find_status)
         self.find_tree = self._tree("find")
         v.addWidget(self.find_tree, 1)
-        v.addLayout(self._buttons(self._actions(self.find_tree, "find")))
+        v.addLayout(self._buttons(self.find_tree, "find"))
         return page
 
     def _build_list(self, kind):
@@ -205,20 +215,27 @@ class VersesWindow(QWidget):
         v.addWidget(tree, 1)
         if kind == "favorites":
             self.favorites_tree = tree
-            v.addLayout(self._buttons(self._actions(tree, kind)))
+            v.addLayout(self._buttons(tree, kind))
         else:
             self.history_tree = tree
             # Clear History sits apart on the left, away from the everyday buttons
-            v.addLayout(self._buttons(self._actions(tree, kind), left=[("Clear History", self._clear_history)]))
+            v.addLayout(self._buttons(tree, kind, left=[("Clear History", self._clear_history)]))
         return page
 
-    def _buttons(self, specs, left=()):
+    def _buttons(self, tree, kind, left=()):
         row = QHBoxLayout()
         for label, slot in left:
             row.addWidget(self._button(label, slot))
         row.addStretch(1)
-        for label, slot in specs:
-            row.addWidget(self._button(label, slot))
+        for label, slot in self._actions(tree, kind):
+            button = self._button(label, slot)
+            row.addWidget(button)
+            if label == "Add to Favorites":  # nothing is selected yet
+                button.setText(self._tr("Remove from Favorites"))
+                width = button.sizeHint().width()
+                button.setText(self._tr(label))
+                button.setMinimumWidth(max(width, button.sizeHint().width()))  # it changes, the row stays put
+                self._favorite_buttons.append((tree, button))
         return row
 
     def _button(self, label, slot):
@@ -286,17 +303,9 @@ class VersesWindow(QWidget):
         if item is not None:
             self._controller.show_passage(*item.data(0, ROLE))
 
-    def _favorite(self, item):
+    def _toggle_favorite(self, item):
         if item is not None:
-            ref, text, abbr = item.data(0, ROLE)
-            self._controller.favorites.add(ref, text, abbr)
-            self.refresh()
-
-    def _remove_favorite(self, item):
-        if item is not None:
-            ref, _, abbr = item.data(0, ROLE)
-            self._controller.favorites.remove(ref, abbr)
-            self.refresh()
+            self._controller.toggle_favorite(item.data(0, ROLE), over=self)
 
     def _save_image(self, item):
         if item is not None:
@@ -328,6 +337,7 @@ class VersesWindow(QWidget):
         entries = lambda store: [(e["ref"], e["text"], e["translation"]) for e in store.entries]
         self._fill(self.favorites_tree, entries(self._controller.favorites))
         self._fill(self.history_tree, entries(self._controller.history))
+        self._update_favorite_buttons()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:

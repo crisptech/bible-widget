@@ -19,6 +19,7 @@ from paths import data_path, folder_writable
 from version import VERSION
 from verses import Favorites, VerseList
 from verse_card import VerseCard
+from popup import Popup
 from tray_icon import make_tray_icon, taskbar_is_light
 from bible_loader import (
     get_random_passage, get_verse_of_the_day, get_available_translations,
@@ -64,6 +65,7 @@ class AppController(QObject):
         self._settings_window = None
         self._update_window = None
         self._context_menu = None
+        self._popup = None
         self.available_update = None
         self._manual_check = False
 
@@ -195,7 +197,7 @@ class AppController(QObject):
         menu.addAction(s("Next Verse")).triggered.connect(lambda: self.show_new_verse(manual=True))
         menu.addSeparator()
         current = self.current()
-        favorite = "Remove from Favorites" if self.favorites.contains(current[0], current[2]) else "Add to Favorites"
+        favorite = self.favorite_label(current)
         verse_actions = [
             menu.addAction(s(favorite)),
             menu.addAction(s("Copy Verse")),
@@ -440,15 +442,28 @@ class AppController(QObject):
         """False while an error message is showing instead of a verse."""
         return bool(self.shown_translation and self.current()[1])
 
-    def toggle_favorite(self, passage=None):
+    def favorite_label(self, passage):
+        """What toggle_favorite would do with this (reference, text, translation); None: no verse."""
+        there = passage is not None and self.favorites.contains(passage[0], passage[2])
+        return "Remove from Favorites" if there else "Add to Favorites"
+
+    def toggle_favorite(self, passage=None, over=None):
+        """Add a passage (the one on the widget by default), or remove it if it is there already, and
+        say so in a pop-up over the window it was asked in."""
         ref, text, abbr = passage or self.current()
         if not abbr:
             return
-        if self.favorites.contains(ref, abbr):
-            self.favorites.remove(ref, abbr)
-        else:
-            self.favorites.add(ref, text, abbr)
+        added = not self.favorites.contains(ref, abbr)
+        saved = self.favorites.add(ref, text, abbr) if added else self.favorites.remove(ref, abbr)
         self._refresh_verses_window()
+        if saved:  # otherwise a notification has said that it could not be
+            self._say_favorite(added, ref, over or self.card)
+
+    def _say_favorite(self, added, ref, over):
+        if self._popup is None:
+            self._popup = Popup()
+        done = self.tr("Added to Favorites") if added else self.tr("Removed from Favorites")
+        self._popup.say(f"{done}\n{ref}", over)
 
     def clear_history(self):
         self.history.clear()

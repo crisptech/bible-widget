@@ -15,7 +15,11 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))  # leaves the computer usable meanwhile
+JOBS = max(1, min(6, (os.cpu_count() or 2) // 2))  # leaves the computer usable meanwhile
+
+
+# These take longest: started first, so none of them is left running alone at the end
+SLOW = ("test_verses.py", "test_bible_texts.py", "test_crash_log.py", "test_share_image.py", "test_scripts.py")
 
 
 def run_file(name):
@@ -32,6 +36,7 @@ def main(argv):
         jobs = max(1, int(argv[at + 1]))
         argv = argv[:at] + argv[at + 2:]
     names = sorted(n for n in os.listdir(HERE) if n.startswith("test_") and n.endswith(".py"))
+    names.sort(key=lambda n: SLOW.index(n) if n in SLOW else len(SLOW))
     if argv:
         names = [n for n in names if any(a in n for a in argv)]
     total_passed = total_failed = 0

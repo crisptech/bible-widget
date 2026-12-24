@@ -1,10 +1,12 @@
 # Bible Widget
 
-A transparent desktop widget that displays Bible verses on your screen. It sits on your desktop, stays out of the way, and gives you a new verse every hour, every 15 minutes or once a day. You can drag it anywhere, customize its colors, and it'll snap to the nearest screen corner when you let go.
+A transparent desktop widget that displays Bible verses on your screen. It sits on your desktop, stays out of the way, and gives you a new verse every hour, every 15 minutes or once a day. You can drag it anywhere, give it a painted theme or your own colors, and it'll snap to the nearest screen corner when you let go.
 
 ![The widget on the desktop](screenshots/screenshot.png)
 
-| Settings: 34 translations, menus in 29 languages | Your own colors |
+![The eight themes](screenshots/themes-ss.png)
+
+| Settings: 36 translations, menus in 29 languages | Pick a theme |
 |---|---|
 | ![Settings, General](screenshots/settings-ss.png) | ![Settings, Appearance](screenshots/colors-ss.png) |
 
@@ -58,12 +60,13 @@ While an old copy is still running, a new one brings it forward instead of start
 - **Snap toggle**: turn corner snapping on or off in Settings
 - **Stays on your chosen corner**: the widget reopens in the same spot every launch, even on the same monitor if you have more than one
 - **Bottom corners respect the taskbar**: the widget won't get hidden behind the taskbar
-- **Color customization**: pick your own colors for the verse text, background, and separator line in Settings → Appearance, with changes shown at once
+- **8 themes**: the see-through card (Plain), or a painted one: Starry Night, Aurora, Sunrise, Ocean, Heavenly Light, Nebula or Soft Lights. Settings → Appearance shows each as it would look on your widget, and a click puts it there. The picture changes every day, with every verse or never, and Change Picture paints another one right away. Every picture is darkened just enough to keep the verse and its reference readable on all of it
+- **Color customization**: on the Plain theme, pick your own colors for the verse text, background, and separator line, with changes shown at once. They are kept while you use another theme
 - **Reset to defaults**: restore the original dark style with one click
 - **Show Widget button**: if the widget ever goes missing, click the tray icon, or right-click it → "Show Widget", to bring it back
 - **Card shadow**: a soft drop shadow makes it look like a floating card on your desktop
 - **Smart text fit**: the widget is sized for the screen it is on (20% of its width) and the font shrinks to fit long verses. If a passage is still too long, it is shortened by a verse or two; a single very long verse makes the widget taller just for that verse, and on a small screen wider too, so the whole verse always shows
-- **34 Bible translations in 27 languages**: Arabic, Czech, Danish, Dutch, English (×8), Esperanto, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Italian, Japanese, Latin, Persian, Polish, Portuguese, Russian, Spanish, Swahili, Swedish, Tagalog, Tamil, Ukrainian, Vietnamese. Every one is public domain or under CC BY-SA 4.0. Each one's source and copyright status is listed under License
+- **36 Bible translations in 27 languages**: Arabic, Czech, Danish, Dutch, English (×10), Esperanto, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Italian, Japanese, Latin, Persian, Polish, Portuguese, Russian, Spanish, Swahili, Swedish, Tagalog, Tamil, Ukrainian, Vietnamese. Every one is public domain or under CC BY-SA 4.0. Each one's source and copyright status is listed under License
 - **Menu Language picker**: menus and windows in any of 29 languages, independent from your Bible translation. Arabic, Hebrew and Persian menus and windows read from right to left. Language names come from Unicode CLDR, and OK, Cancel, Close and Reset to Defaults from Qt's own translations (in the 20 menu languages Qt covers); the rest of the menu text in languages other than English is machine translated (Settings has a link to suggest a better wording)
 - **Prayers**: right-click the tray icon → Prayers → choose from 6 prayers (The Lord's Prayer, Jonah's Prayer, Mary's Magnificat, Job's Prayer, Acts 4:24-26, Solomon's Prayer) with prev/next navigation, scrollable text, and Amen button (arrow keys switch prayers, Esc closes). It opens on the widget's screen
 - **A new verse every hour, every 15 minutes or every day**: every day shows the same verse all day and changes at midnight
@@ -79,7 +82,7 @@ While an old copy is still running, a new one brings it forward instead of start
 - **Find a verse**: type a reference (John 3:16, Jn 3:16-18, Juan 3:16, 1 Cor 13, Jude 3) to see its whole chapter with your verse highlighted, or a few words to search the whole Bible, then show any result on the widget. With a chapter number, book names work in any of the Bibles' languages, and numbered books can be typed with a number whatever way the Bible writes them (1 Jana for I Jana, 1 Ιωάννου for Α' Ιωάννου). Names work with or without the words in front of them (К Римлянам, Księga Rodzaju) and in older forms (Første Kongebog, コリント前書), and English short forms (Dan 7:13, Ro 1:1) work in every Bible. A word on its own counts as a book name only in the translation's language or in English, otherwise it is searched for, and so is a book name that is mostly another word in its own Bible (the Hebrew יהודה is Judah as well as Jude). Numbers typed with a Japanese or Chinese keyboard (ヨハネ３：１６) work too. Searches find words typed the way keyboards type them: Vietnamese without accents, Japanese with modern kanji (国 finds 國), Persian without the zero-width non-joiner, Hindi with or without the zero-width joiner, any kind of apostrophe (l'Éternel finds l’Éternel), and Arabic and Persian yeh and kaf as the same letters. Open it from the tray menu (Verses...) or the widget's right-click menu
 - **Favorites and History**: save verses you love, and look back at every verse the widget has shown (the last 100). Every list can show, copy or save the selected verse as an image, from its buttons or a right-click menu. Keys: Enter shows the verse, Ctrl+C copies it, Delete removes a favorite, Ctrl+F jumps to Find, Esc closes. Clear History asks first
 - **Back**: right-click the widget and choose Back to bring back the verse that just changed
-- **Save as Image**: turns the current verse into a card image, saved to `Pictures\Bible Widget` and copied to your clipboard, ready to paste anywhere (click the notification to open it). Every image gets its own one-of-a-kind background (starry night, aurora, sunrise, ocean, heavenly light, nebula or bokeh, each with random colors and shapes), and the verse is always kept readable
+- **Save as Image**: turns the current verse into a card image, saved to `Pictures\Bible Widget` and copied to your clipboard, ready to paste anywhere (click the notification to open it). Every image gets its own one-of-a-kind background (starry night, aurora, sunrise, ocean, heavenly light, nebula or bokeh, each with random colors and shapes), and the verse is always kept readable. With a painted theme, the image is painted in that theme
 - **Right-click the widget** for quick actions: Back, Next Verse, Add to Favorites, Copy Verse, Save as Image, Find a Verse..., Favorites & History..., Settings...
 - **Sharp tray icon**: the cross stays crisp at every display scale and stays visible on light taskbars (it follows the taskbar's own light or dark setting)
 - **Updates from inside the app**: choose Check for Updates in the tray menu, or let it check automatically (shortly after it starts, then once a day). In the downloaded app, one click installs the new version and restarts the widget; running from source opens the download page instead
@@ -128,7 +131,7 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `menu_strings.py` | Tray menu text translations (29 languages) |
 | `bible_loader.py` | Loads Bible data and picks verses |
 | `verses.py` / `verses_window.py` | Find a verse, Favorites and History, and their window |
-| `share_image.py` / `backgrounds.py` | Save as Image: the verse card and its one-of-a-kind backgrounds |
+| `share_image.py` / `backgrounds.py` | Save as Image, and the painted backgrounds it shares with the themes |
 | `tray_icon.py` | The tray and app icon |
 | `updater.py` / `update_window.py` | Update checks and in-app updates |
 | `installer.iss` / `installed.py` | The installer, and what it asks of the app |
@@ -137,10 +140,11 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `tests/` | The test suite (`python tests/run_tests.py`) |
 | `paths.py` / `version.py` | Where the app's files live; the version number |
 | `build.py` / `BibleWidget.spec` | Builds the standalone download |
-| `colors.py` | The widget's colors |
-| `bibles/` | All 34 Bible JSON files, plus index.json (names, license, year and source of each) and book_names.json |
+| `themes.py` | The themes: which picture is painted, and how it is kept readable |
+| `colors.py` | The widget's colors, and the contrast check |
+| `bibles/` | All 36 Bible JSON files, plus index.json (names, license, year and source of each) and book_names.json |
 | `screenshots/` | The pictures in this README (also in the download) |
-| `prayers/` | 6 prayers in all 34 translations (prayers.json) |
+| `prayers/` | 6 prayers in all 36 translations (prayers.json) |
 | `licenses/` | License texts of the software the download is built with (Qt, PySide6, and the third-party code inside Qt; Python's is added by `build.py`) and of the CLDR language names |
 | `settings.json` | All your settings |
 | `favorites.json` / `history.json` | Your saved verses and recent verses |
@@ -154,7 +158,7 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 
 ## How It Works
 
-The widget loads only the translation it needs, keeping a few recent ones cached, so memory use stays low even with all 34 installed. Each time a new verse is requested, it picks a random book, chapter, and starting verse, then grabs 1-5 consecutive verses. The font shrinks to keep the widget at a fixed size: long passages get smaller text and short ones larger text. If a passage still does not fit, its last verses are dropped, and a single very long verse makes the widget slightly taller for that verse only.
+The widget loads only the translation it needs, keeping a few recent ones cached, so memory use stays low even with all 36 installed. Each time a new verse is requested, it picks a random book, chapter, and starting verse, then grabs 1-5 consecutive verses. The font shrinks to keep the widget at a fixed size: long passages get smaller text and short ones larger text. If a passage still does not fit, its last verses are dropped, and a single very long verse makes the widget slightly taller for that verse only.
 
 When you drag the widget and release, it calculates which of the four screen corners is closest and animates to that corner with a 200ms ease-out animation. The corner choice is saved so the widget reopens in the same spot every time. If you have multiple monitors, the specific monitor is also saved: if you disconnect that monitor, the widget falls back to your primary monitor.
 

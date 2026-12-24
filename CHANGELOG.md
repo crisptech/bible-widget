@@ -1,10 +1,24 @@
 # Changelog
 
-## Unreleased
+## v2.3.0 (2026-12-24)
+
+### Added
+- **Themes**: 7 painted backgrounds for the widget: Starry Night, Aurora, Sunrise, Ocean, Heavenly Light, Nebula and Soft Lights. Settings, Appearance shows each one as it would look on your widget, and one click puts it there. The picture changes every day, with every verse or never, and Change Picture paints another right away. The see-through card in your own colors is still there as Plain, and stays what you have until you pick another.
+- **Two modern English Bibles**: the Berean Standard Bible (2023) and the World English Bible (2020), both dedicated to the public domain by their own publishers. That makes 36 translations. All 6 prayers are in both.
+
+### Changed
+- **Save as Image** paints in your theme if you picked a painted one. Every image is still new.
 
 ### Fixed
 - **Crash log missed a late report**: when the widget was started again right after a crash, `widget.log` could say Windows made no crash report, because Windows was still writing it. It now looks again for a few seconds.
 - **Checksum files work with `sha256sum -c`**: the `.sha256` files had Windows line endings, which that tool can't read.
+
+### Proof
+- Readable: on 140 painted cards, 20 of each theme, every single pixel leaves the verse at least 4.5:1 contrast and the reference at least 3:1.
+- Light: a painted theme uses 1.5 MB more memory than version 2.2.0 (72.4 MB against 70.9 MB) and no processor time while it sits there. The picture is painted once, in 0.01 to 0.09 s on average depending on the theme, then kept. The widget starts as fast as before: 0.43 s against 0.41 s, medians of 12 starts each, and the fastest starts are the same.
+- Size: the download is 70.1 MB (was 67.2 MB) with the two new Bibles.
+- The new Bibles match their publishers' files letter for letter: 31,086 and 31,103 verses checked. In 76 verses of the Berean Standard Bible, only spaces next to punctuation were corrected.
+- 882 checks in the test suite pass (836 in the last build), 0 fail.
 
 ## v2.2.0 (2026-12-23)
 

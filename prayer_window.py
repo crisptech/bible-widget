@@ -8,7 +8,9 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import QFont, QPainter, QColor, QShortcut, QKeySequence
 from PySide6.QtCore import Qt
-from colors import get_colors, rgba, separator_style, paint_card
+import settings
+import themes
+from colors import rgba, separator_style, paint_card
 from paths import app_path, read_json
 from bible_loader import clean_text, localize_reference
 from menu_strings import get_string
@@ -154,7 +156,7 @@ class PrayerWindow(QWidget):
             button.setFocusPolicy(Qt.NoFocus)
 
     def _apply_colors(self):
-        self._colors = get_colors()
+        self._colors = themes.card_colors(settings.current())
         text = self._colors["text"]
         muted = QColor(text)
         muted.setAlphaF(text.alphaF() * 0.65)

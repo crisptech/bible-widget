@@ -8,11 +8,12 @@ import re
 import time
 import logging
 from PySide6.QtWidgets import QWidget, QApplication, QVBoxLayout, QLabel, QFrame, QLayout
-from PySide6.QtGui import QFont, QPainter, QColor, QGuiApplication
-from PySide6.QtCore import Qt, QTimer, QPoint, QPropertyAnimation, QEasingCurve, Signal
+from PySide6.QtGui import QFont, QPainter, QGuiApplication
+from PySide6.QtCore import Qt, QTimer, QPoint, QRectF, QPropertyAnimation, QEasingCurve, Signal
 import crash_log
 from verses import is_rtl
-from colors import get_colors, paint_card, rgba, separator_style
+import themes
+from colors import muted_color, paint_card, rgba, separator_style
 
 MIN_VERSE_PT = 10
 REF_GAP, VERSE_GAP = 12, 16  # space above and below the separator
@@ -81,7 +82,9 @@ class VerseCard(QWidget):
         self._base_size = (384, 324)  # replaced with 20% x 30% of the screen below
         self._snap_anim = None
 
-        self._colors = get_colors()
+        self._colors = themes.card_colors(settings)
+        self._picture = None  # a painted theme's picture, and what it was painted for
+        self._picture_key = None
         self._setup_fonts()
         self._setup_ui()
 
@@ -153,15 +156,14 @@ class VerseCard(QWidget):
             self._set_layer(want_top)
 
     def apply_colors(self):
-        self._colors = get_colors()
+        """Show the theme and colours in the settings."""
+        self._colors = themes.card_colors(self._settings)
         self._apply_label_styles()
         self.update()
 
     def _apply_label_styles(self):
         text = self._colors["text"]
-        muted = QColor(text)
-        muted.setAlphaF(text.alphaF() * 0.65)
-        self.ref_label.setStyleSheet(f"color: {rgba(muted)};")
+        self.ref_label.setStyleSheet(f"color: {rgba(muted_color(text))};")
         self.verse_label.setStyleSheet(f"color: {rgba(text)};")
         self.separator.setStyleSheet(separator_style(self._colors["separator"]))
 
@@ -443,8 +445,23 @@ class VerseCard(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # The card is inset (15, 10) from the window edge to leave room for its shadow
-        paint_card(painter, self.rect().adjusted(15, 10, -15, -10),
-                   self._colors["backdrop"], self._colors["shadow"])
+        rect = self.rect().adjusted(15, 10, -15, -10)
+        paint_card(painter, rect, self._colors["backdrop"], self._colors["shadow"])
+        if themes.is_painted(self._settings):
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            painter.drawImage(QRectF(rect), self._theme_picture(rect.size()))
+        else:
+            self._picture = self._picture_key = None
+
+    def _theme_picture(self, size):
+        """The theme's picture for a card of this size, painted once and kept until something it
+        depends on changes: the theme, the day or the verse, the size, or the screen's scaling."""
+        reference = self.passage[0] if self.passage else ""
+        key = (self._settings.theme, themes.picture_seed(self._settings, reference), size, self.devicePixelRatioF())
+        if key != self._picture_key:
+            self._picture = themes.paint_picture(key[0], key[1], size, key[3])
+            self._picture_key = key
+        return self._picture
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:

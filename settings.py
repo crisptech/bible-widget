@@ -14,6 +14,9 @@ FILE = "settings.json"
 RANDOM = "random"  # translation: a different Bible each time
 MODES = ("hourly", "daily", "random")
 CORNERS = ("tl", "tr", "bl", "br")
+PLAIN = "plain"  # theme: the see-through card in your own colours
+THEMES = (PLAIN, "starry_night", "aurora", "sunrise", "ocean", "heavenly_light", "nebula", "bokeh")
+THEME_CHANGES = ("daily", "verse", "same")  # when a painted theme gets a new picture
 
 
 def _is_position(value):
@@ -36,6 +39,9 @@ FIELDS = {
     "snap": (True, lambda v: isinstance(v, bool)),
     "free_position": (None, _is_position),
     "colors": ({}, _is_colors),
+    "theme": (PLAIN, lambda v: v in THEMES),
+    "theme_changes": ("daily", lambda v: v in THEME_CHANGES),
+    "theme_picture": (0, lambda v: type(v) is int and 0 <= v < 10 ** 9),  # which of its pictures, counted
     "auto_update": (True, lambda v: isinstance(v, bool)),
     "skip_version": ("", lambda v: isinstance(v, str)),
 }

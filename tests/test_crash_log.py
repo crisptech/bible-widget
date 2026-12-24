@@ -134,7 +134,7 @@ def previous_run(pid, started, alive, boot, crash_text="", system="", applicatio
     crash_log.log.setLevel(logging.INFO)
     try:
         text = f"{pid}\nstarted={started}\nalive={alive}\nresources=60 MB memory\n{ended}"
-        report = crash_log._report_previous(text, crash_text)
+        report = crash_log._report_previous(text, crash_log._without_handled(crash_text))
         for t in threading.enumerate():
             if t.name == "windows-report":
                 t.join(10)
@@ -165,6 +165,40 @@ report, lines = previous_run(5, "2026-11-19T08:41:13", "", "2026-11-20T08:35:00"
                              ended="ended_at=2026-11-20T08:34:40\nended=Windows is shutting down or signing out\n")
 R.check("a shutdown with the error Windows handled is not a warning", report is None and lines
         and all(level == "INFO" for level, _ in lines), lines)
+
+
+def after_a_normal_stop(crash_text):
+    """What a start logs when the last run quit normally (no widget.pid) and crash.log holds this."""
+    d = tempfile.mkdtemp(dir=TMP)
+    with open(os.path.join(d, "crash.log"), "w", encoding="utf-8") as f:
+        f.write(crash_text)
+    lines = Lines()
+    lines.lines = []
+    state = dict(crash_log._state)
+    crash_log.log.addHandler(lines)
+    crash_log.log.setLevel(logging.INFO)
+    try:
+        with open(os.path.join(d, "crash.log"), "ab") as f:
+            crash_log._state.update(app_dir=d, crash_file=f, ended=False, marked=None)
+            crash_log.start_run()
+        # Depends on the program that started the tests, not on crash.log
+        said = [line for line in lines.lines if not line[1].startswith("Windows crash reports are off")]
+        return said, os.path.getsize(os.path.join(d, "crash.log"))
+    finally:
+        crash_log._state.clear()
+        crash_log._state.update(state)
+        crash_log.log.removeHandler(lines)
+
+
+# A real case (2026-12-24): the widget ran on after it, and was then stopped
+lines, left = after_a_normal_stop(HANDLED)
+R.check("a normal stop with the error Windows handled is not a warning", all(level == "INFO" for level, _ in lines)
+        and any("handled it itself" in m and "0x8001010d" in m for _, m in lines) and left == 0, lines)
+lines, left = after_a_normal_stop(HANDLED + "\n" + REAL_CRASH)
+R.check("...but a real error next to it still is", [m for level, m in lines if level == "WARNING" and "access violation" in m
+        and "0x8001010d" not in m] and left == 0, lines)
+lines, left = after_a_normal_stop("")
+R.check("...and with nothing in crash.log, nothing is said of it", not any("crash.log" in m for _, m in lines), lines)
 # Windows can write its report a moment after the crash, on a slow PC after the widget is running again
 def late_report(alive_ago_s, empty_looks):
     """The log lines, and the number of look-ups, when Windows' report shows up after `empty_looks`."""

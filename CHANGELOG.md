@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Harmless Windows message logged as a crash report**: Windows can raise error 0x8001010d and handle it itself while the widget carries on. After a normal stop, the next start wrote it to `widget.log` as a warning, "Windows fatal exception". It is now one plain line that says it ended nothing. Real errors are still reported.
+
 ## v2.3.1 (2026-12-24)
 
 ### Added

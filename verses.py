@@ -508,6 +508,7 @@ class VerseList:
         return self.find_index(ref, translation) >= 0
 
     def add(self, ref, text, translation, unique=True):
+        """Returns whether it could be saved, as remove() does."""
         if unique:
             i = self.find_index(ref, translation)
             if i >= 0:
@@ -516,13 +517,14 @@ class VerseList:
                                 "at": datetime.datetime.now().isoformat(timespec="seconds")})
         if self.cap is not None:
             del self.entries[self.cap:]
-        self._save()
+        return self._save()
 
     def remove(self, ref, translation):
         i = self.find_index(ref, translation)
         if i >= 0:
             del self.entries[i]
-            self._save()
+            return self._save()
+        return False
 
     def clear(self):
         self.entries = []
@@ -594,11 +596,11 @@ class Favorites(VerseList):
 
     def add(self, *args, **kwargs):
         self._catch_up()
-        super().add(*args, **kwargs)
+        return super().add(*args, **kwargs)
 
     def remove(self, *args):
         self._catch_up()
-        super().remove(*args)
+        return super().remove(*args)
 
     def _save_copy(self):
         try:

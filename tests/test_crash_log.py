@@ -178,6 +178,7 @@ def late_report(alive_ago_s, empty_looks):
     lines = Lines()
     lines.lines = []
     real_run, crash_log._run = crash_log._run, run
+    real_boot, crash_log._boot_time = crash_log._boot_time, lambda: now - datetime.timedelta(days=1)
     crash_log.time.sleep = lambda s: waits.append(s)
     crash_log.log.addHandler(lines)
     crash_log.log.setLevel(logging.INFO)
@@ -190,7 +191,7 @@ def late_report(alive_ago_s, empty_looks):
                 t.join(10)
     finally:
         crash_log.time.sleep = real_sleep
-        crash_log._run = real_run
+        crash_log._run, crash_log._boot_time = real_run, real_boot
         crash_log.log.removeHandler(lines)
     return "\n".join(m for _, m in lines.lines), len(looks), sum(waits)
 

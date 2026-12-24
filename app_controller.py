@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QObject, QTimer, Signal, QUrl
 import paths
 import settings
 import startup
+import themes
 import crash_log
 import updater
 from paths import data_path, folder_writable
@@ -25,7 +26,6 @@ from bible_loader import (
 )
 from prayer_window import PrayerWindow
 from menu_strings import get_string, get_available_languages, install_qt_translator
-from colors import get_colors
 
 MODE_INTERVALS = {"hourly": 3600000, "random": 900000}  # daily is scheduled for midnight
 HISTORY_SIZE = 100
@@ -407,6 +407,8 @@ class AppController(QObject):
             ref, text = "", self.tr("No verses found")
         self.shown_translation = abbr
         self.card.show_passage(ref, text)
+        if self._settings_window is not None and self.settings.theme_changes == "verse":
+            self._settings_window.verse_changed()
         self._quote_count += 1
         if record and abbr:
             self.history.add(ref, text, abbr, unique=False)
@@ -482,7 +484,9 @@ class AppController(QObject):
         thread (the slow part), so the widget never freezes. Returns the thread."""
         from share_image import render_card, copy_to_clipboard
         try:
-            image = render_card(ref, text, get_translation_name(abbr), get_colors())
+            # On a painted theme, a picture of that theme, though not the same one: each image is new
+            style = self.settings.theme if themes.is_painted(self.settings) else None
+            image = render_card(ref, text, get_translation_name(abbr), themes.card_colors(self.settings), style=style)
         except Exception:
             log.exception("Could not make the verse image")
             self._notify(self.tr("Could not save the image"))

@@ -52,7 +52,7 @@ def run():
             checks.append({"name": name, "ok": False, "error": traceback.format_exc(limit=3)})
 
     translations = bl.get_available_translations()
-    check("34 translations found", lambda: len(translations) >= 34)  # more if the user added some
+    check("36 translations found", lambda: len(translations) >= 36)  # more if the user added some
     for abbr, _, _ in translations:
         check(f"verse of the day: {abbr}", lambda a=abbr: bl.get_verse_of_the_day(a)[0] != "Error")
     def prayers():
@@ -74,6 +74,12 @@ def run():
                                                         and c._settings_window.page() == p)[1])
     check("settings are saved", lambda: (c.settings.save(), os.path.isfile(os.path.join(tmp, "settings.json")))[1])
     check("history records verses", lambda: len(c.history.entries) >= 1)
+
+    def painted_themes():
+        import themes
+        from PySide6.QtCore import QSize
+        return all(not themes.paint_picture(name, 1, QSize(240, 200)).isNull() for name, _ in themes.THEMES[1:])
+    check("7 painted themes", painted_themes)
 
     def share():
         from share_image import render_card

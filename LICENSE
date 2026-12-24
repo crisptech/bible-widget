@@ -66,6 +66,15 @@ Public domain: published before 1930 and old enough that the translators' rights
 | `uk_kulish` | Kulish, Puluj and Nechuy-Levytsky Bible (1905) | eBible.org `ukr1871` |
 | `vi_vietnamese` | Vietnamese Bible (William Cadman and others; New Testament 1923, Old Testament 1925) | thiagobodruk/bible |
 
+Dedicated to the public domain by their own publishers:
+
+| File | Translation | Source |
+|---|---|---|
+| `en_bsb` | The Holy Bible, Berean Standard Bible, BSB, produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com and the Berean Bible Translation Committee. Dedicated to the public domain on April 30, 2023 (https://berean.bible/terms.htm) | bereanbible.com `bsb_usfm` |
+| `en_web` | World English Bible (the updated edition with 66 books, 2020 stable text). Public domain; "World English Bible" is a trademark of eBible.org, used here for its unchanged text (https://ebible.org/engwebp/copyright.htm) | eBible.org `engwebp` |
+
+Both were converted to JSON for the app, which leaves out their footnotes and cross references. Every word is as published; in the Berean Standard Bible, stray and missing spaces next to punctuation were corrected.
+
 Corrections: where a source file had lost verses, merged them into the verse before, or run words together, the files were repaired from other public domain copies of the same editions: eBible.org (`eng-asv`, `enggnv`, `engWycliffe`, `vie1934`, `arb-vd`, `ces1613`, `pesOPV`), CrossWire (`Geneva1599`, `FinBiblia`, `Viet`, `HebDelitzsch`, `FarOPV`), the Danish Bible's own source files (https://github.com/emg/Danish-Bible-OT-1871 and https://github.com/emg/Danish-Bible-NT-1907), the Károli Biblia's (https://github.com/krisek/HunKar, with three lost verses from https://github.com/gabordobrei/karoli-biblia-citatumokkal) and a second copy of the Biblia Gdańska (https://github.com/adampaulukanis/gdanska). Typing errors such as a digit for a letter, stray signs and missing spaces were corrected by hand.
 
 Under the Creative Commons Attribution-ShareAlike 4.0 license (https://creativecommons.org/licenses/by-sa/4.0/):

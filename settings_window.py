@@ -2,12 +2,13 @@
 
 from PySide6.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPushButton, QCheckBox,
-    QComboBox, QListWidget, QStackedWidget, QApplication, QColorDialog
+    QComboBox, QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog
 )
-from PySide6.QtGui import QFont, QDesktopServices
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QFont, QDesktopServices, QIcon, QPixmap
+from PySide6.QtCore import Qt, QSize, QUrl
 import paths
 import startup
+import themes
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
 from bible_loader import get_available_translations
@@ -19,6 +20,9 @@ TRANSLATION_ISSUE_URL = f"https://github.com/{REPO}/issues/new?title=Menu%20tran
 PAGES = (("general", "General"), ("appearance", "Appearance"), ("updates", "Updates"), ("about", "About"))
 MODES = (("hourly", "Every hour"), ("random", "Every 15 minutes"), ("daily", "Every day"))
 COLORS = (("text", "Verse Text"), ("backdrop", "Background"), ("separator", "Separator Line"))
+
+
+THUMBNAIL = QSize(112, 96)  # a theme in the gallery, shaped like the card
 
 
 def _label(text):
@@ -75,7 +79,8 @@ class SettingsWindow(QDialog):
         layout.setSpacing(12)
         layout.addLayout(body, 1)
         layout.addLayout(buttons)
-        self.resize(self.sizeHint().expandedTo(self.minimumSizeHint()).width(), 420)
+        self.resize(self.sizeHint().expandedTo(self.minimumSizeHint()).width(),
+                    max(420, self.sizeHint().height()))
 
     def _button(self, label, slot):
         button = QPushButton(label)
@@ -91,6 +96,8 @@ class SettingsWindow(QDialog):
 
     def _on_page(self, row):
         self.pages.setCurrentIndex(row)
+        if PAGES[row][0] == "appearance":
+            self._show_themes()
         if PAGES[row][0] == "about":
             self.stats.setText(self._controller.stats_text())
 
@@ -163,6 +170,96 @@ class SettingsWindow(QDialog):
     # ----- Appearance -----
 
     def _build_appearance(self, layout):
+        c, tr = self._controller, self._tr
+        self.themes = QListWidget()
+        self.themes.setAccessibleName(tr("Theme"))
+        self.themes.setViewMode(QListWidget.IconMode)
+        self.themes.setMovement(QListWidget.Static)
+        self.themes.setWordWrap(True)
+        self.themes.setSpacing(4)
+        self.themes.setIconSize(THUMBNAIL)
+        metrics = self.themes.fontMetrics()
+        longest = max(metrics.horizontalAdvance(tr(label)) for _, label in themes.THEMES)
+        lines = 1 if longest <= THUMBNAIL.width() else 2
+        cell = THUMBNAIL + QSize(12, lines * metrics.height() + 14)
+        for name, label in themes.THEMES:
+            item = QListWidgetItem(tr(label))
+            item.setData(Qt.UserRole, name)
+            item.setSizeHint(cell)
+            item.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)
+            self.themes.addItem(item)
+            if name == c.settings.theme:
+                self.themes.setCurrentItem(item)
+        # Four in a row, two rows, nothing to scroll
+        self.themes.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.themes.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.themes.setFixedSize(4 * (cell.width() + 8) + 12, 2 * (cell.height() + 8) + 8)
+        self.themes.currentItemChanged.connect(lambda item, _: item and self._pick_theme(item.data(Qt.UserRole)))
+        layout.addWidget(self.themes)
+
+        # Below the gallery: the picture's options on a painted theme, your own colours on Plain
+        self.picture_options = QWidget()
+        form = QFormLayout(self.picture_options)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setVerticalSpacing(10)
+        self.theme_changes = self._combo([(v, tr(label)) for v, label in themes.CHANGES],
+                                         c.settings.theme_changes, self._set_theme_changes)
+        form.addRow(tr("New picture"), self.theme_changes)
+        row = QHBoxLayout()
+        row.addWidget(self._button(tr("Change Picture"), self._change_picture))
+        row.addStretch(1)
+        form.addRow("", row)
+        layout.addWidget(self.picture_options)
+        self.color_options = QWidget()
+        layout.addWidget(self.color_options)
+        self._build_colors(self.color_options)
+        self._show_theme_options()
+
+    def _pick_theme(self, name):
+        self._controller.settings.theme = name
+        self._theme_changed()
+        self._show_theme_options()
+
+    def _set_theme_changes(self, value):
+        self._controller.settings.theme_changes = value
+        self._theme_changed()
+        self._show_themes()
+
+    def _change_picture(self):
+        self._controller.settings.theme_picture = (self._controller.settings.theme_picture + 1) % 10 ** 9
+        self._theme_changed()
+        self._show_themes()
+
+    def _theme_changed(self):
+        self._controller.settings.save()
+        self._controller.apply_colors()
+
+    def _show_theme_options(self):
+        painted = themes.is_painted(self._controller.settings)
+        self.picture_options.setVisible(painted)
+        self.color_options.setVisible(not painted)
+
+    def verse_changed(self):
+        """The gallery shows this verse's pictures, when each verse has its own."""
+        if self.isVisible() and self.page() == "appearance":
+            self._show_themes()
+
+    def _show_themes(self):
+        """Every theme as it would look on the card now: the same picture, only smaller."""
+        c = self._controller
+        for i in range(self.themes.count()):
+            item = self.themes.item(i)
+            image = themes.thumbnail(item.data(Qt.UserRole), c.settings, c.current()[0], THUMBNAIL,
+                                     self.devicePixelRatioF())
+            icon = QIcon()
+            for mode in (QIcon.Normal, QIcon.Selected):  # not tinted when selected
+                icon.addPixmap(QPixmap.fromImage(image), mode)
+            item.setIcon(icon)
+
+    def _build_colors(self, widget):
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
         form = QFormLayout()
         form.setVerticalSpacing(10)
         self.swatches = {}
@@ -200,6 +297,7 @@ class SettingsWindow(QDialog):
 
     def _colors_changed(self):
         self._show_colors()
+        self._show_themes()  # Plain shows your colours
         self._controller.apply_colors()
 
     # ----- Updates -----

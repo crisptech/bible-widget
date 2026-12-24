@@ -189,7 +189,7 @@ PackageName: Bible Widget
 PackageUrl: https://github.com/{REPO}
 License: Unlicense
 LicenseUrl: https://github.com/{REPO}/blob/main/LICENSE
-ShortDescription: Free Bible verses on your desktop, from 34 translations in 27 languages. Works offline.
+ShortDescription: Free Bible verses on your desktop, from 36 translations in 27 languages. Works offline.
 Moniker: bible-widget
 Tags:
 - bible

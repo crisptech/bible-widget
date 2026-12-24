@@ -31,6 +31,36 @@ DEFAULT_COLORS = {
 }
 
 
+MIN_CONTRAST = 4.5  # WCAG AA for normal text: the verse
+REF_CONTRAST = 3.0  # WCAG AA for large text: the reference line and the footer
+
+
+def muted_color(text):
+    """The reference line's colour: the verse colour, a little see-through."""
+    color = QColor(text)
+    color.setAlphaF(text.alphaF() * 0.65)
+    return color
+
+
+def luminance(c):
+    def channel(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * channel(c.red()) + 0.7152 * channel(c.green()) + 0.0722 * channel(c.blue())
+
+
+def over(top, bottom):
+    """The colour seen where `top`, which may be see-through, lies on `bottom`."""
+    a = top.alphaF()
+    return QColor(*(round(t * a + b * (1 - a)) for t, b in
+                    ((top.red(), bottom.red()), (top.green(), bottom.green()), (top.blue(), bottom.blue()))))
+
+
+def contrast_ratio(a, b):
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
 def rgba(color):
     """Stylesheet colour that keeps the alpha channel (QColor.name() drops it)."""
     return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"

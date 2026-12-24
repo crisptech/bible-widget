@@ -16,7 +16,9 @@ from PySide6.QtGui import (
     QAbstractTextDocumentLayout, QGuiApplication, QFontMetricsF
 )
 
-from colors import paint_card, DEFAULT_COLORS
+from colors import (
+    paint_card, muted_color, over, contrast_ratio, DEFAULT_COLORS, MIN_CONTRAST, REF_CONTRAST
+)
 from backgrounds import paint_background
 from verses import is_rtl as _is_rtl
 
@@ -116,7 +118,7 @@ def card_layout(ref, text, colors, device):
     max_card_h = FOOTER_TOP - CARD_GAP - TOP_MARGIN
     available = max_card_h - chrome
 
-    muted = _muted(colors)
+    muted = muted_color(colors["text"])
     rtl_ref, rtl_text = _is_rtl(ref), _is_rtl(text)
 
     def measure(px):
@@ -157,47 +159,18 @@ def _draw_doc(p, doc, x, y):
     p.restore()
 
 
-MIN_CONTRAST = 4.5  # WCAG AA for normal text: the verse
-REF_CONTRAST = 3.0  # WCAG AA for large text: the reference line and the footer
-
-
-def _muted(colors):
-    """The reference line's colour: the verse colour, a little see-through."""
-    muted = QColor(colors["text"])
-    muted.setAlphaF(colors["text"].alphaF() * 0.65)
-    return muted
-
-
-def _luminance(c):
-    def channel(v):
-        v /= 255
-        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
-    return 0.2126 * channel(c.red()) + 0.7152 * channel(c.green()) + 0.0722 * channel(c.blue())
-
-
-def _over(top, bottom):
-    a = top.alphaF()
-    return QColor(*(round(t * a + b * (1 - a)) for t, b in
-                    ((top.red(), bottom.red()), (top.green(), bottom.green()), (top.blue(), bottom.blue()))))
-
-
-def _contrast(a, b):
-    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
-    return (hi + 0.05) / (lo + 0.05)
-
-
 def card_color(colors, behind):
     """The card's colour as painted on the colour `behind` it: paint_card lays its drop shadow
     under the whole card first (shadow alpha times backdrop alpha, in all), then the backdrop."""
     shadow = QColor(colors["shadow"])
     shadow.setAlphaF(colors["shadow"].alphaF() * colors["backdrop"].alphaF())
-    return _over(colors["backdrop"], _over(shadow, behind))
+    return over(colors["backdrop"], over(shadow, behind))
 
 
 def card_contrast(colors, behind):
     """Contrast between the verse text and the card as it lands on the colour `behind` it."""
     card = card_color(colors, behind)
-    return _contrast(_over(colors["text"], card), card)
+    return contrast_ratio(over(colors["text"], card), card)
 
 
 def _samples(image, rect, columns=32, rows=12):
@@ -219,7 +192,7 @@ def worst_contrast(colors, behind):
 
 def worst_reference_contrast(colors, behind):
     """The same for the reference line, which is drawn a little see-through."""
-    return worst_contrast(dict(colors, text=_muted(colors)), behind)
+    return worst_contrast(dict(colors, text=muted_color(colors["text"])), behind)
 
 
 def _readability(colors, behind):
@@ -280,12 +253,12 @@ def _footer_color(image, rect):
     the text goes white on a soft dark pill, and `backing` is that pill's colour."""
     behind = _samples(image, rect, 24, 3)
     light, dark = QColor(255, 255, 255, 190), QColor(12, 12, 20, 200)
-    score = lambda c, under: min(_contrast(_over(c, b), b) for b in under)
+    score = lambda c, under: min(contrast_ratio(over(c, b), b) for b in under)
     color = max((light, dark), key=lambda c: score(c, behind))
     contrast = score(color, behind)
     if contrast >= REF_CONTRAST:
         return color, contrast, None
-    backed = [_over(FOOTER_BACKING, b) for b in behind]
+    backed = [over(FOOTER_BACKING, b) for b in behind]
     return light, score(light, backed), FOOTER_BACKING
 
 

@@ -65,6 +65,13 @@
                 "source": "https://github.com/thiagobodruk/bible"
             },
             {
+                "name": "Berean Standard Bible",
+                "abbreviation": "en_bsb",
+                "license": "Public Domain",
+                "year": "2023",
+                "source": "https://berean.bible/terms.htm"
+            },
+            {
                 "name": "Darby Translation",
                 "abbreviation": "en_darby",
                 "license": "Public Domain",
@@ -91,6 +98,13 @@
                 "license": "Public Domain",
                 "year": "1833",
                 "source": "https://github.com/scrollmapper/bible_databases"
+            },
+            {
+                "name": "World English Bible",
+                "abbreviation": "en_web",
+                "license": "Public Domain",
+                "year": "2020",
+                "source": "https://ebible.org/engwebp/"
             },
             {
                 "name": "Wycliffe Bible",

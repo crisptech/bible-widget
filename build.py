@@ -127,6 +127,35 @@ def write_manifest(app_dir):
     return len(files)
 
 
+def clear_build(app_dir):
+    """Remove the last build. Running it leaves your settings and favorites in its folder: those, and
+    any file you added or edited, are first moved to a folder next to it. Stops if one can't be."""
+    if not os.path.isdir(app_dir):
+        return
+    try:
+        with open(os.path.join(app_dir, "_internal", MANIFEST), encoding="utf-8") as f:
+            shipped = json.load(f)["files"]
+    except (OSError, ValueError, KeyError):
+        shipped = {}  # an unfinished build: keep all but the program itself
+    kept = f"{app_dir}-your-files-{time.strftime('%Y%m%d-%H%M%S')}"
+    while os.path.exists(kept):
+        kept += "-2"
+    moved = 0
+    for root, dirs, names in os.walk(app_dir):
+        dirs[:] = [d for d in dirs if not (root == app_dir and d == "_internal")]
+        for name in names:
+            full = os.path.join(root, name)
+            rel = os.path.relpath(full, app_dir)
+            if rel == "BibleWidget.exe" or shipped.get(rel.replace(os.sep, "/")) == sha256_file(full):
+                continue
+            os.makedirs(os.path.dirname(os.path.join(kept, rel)), exist_ok=True)
+            os.rename(full, os.path.join(kept, rel))
+            moved += 1
+    if moved:
+        print(f"Kept {moved} files of yours from the last build in {kept}")
+    shutil.rmtree(app_dir, ignore_errors=True)
+
+
 def make_zip(app_dir):
     zip_path = os.path.join(DIST, f"BibleWidget-{VERSION}-win64.zip")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -310,7 +339,7 @@ def main():
     problems = check_software_versions()
     if problems:
         raise SystemExit("Not building: LICENSE names other software versions.\n  " + "\n  ".join(problems))
-    shutil.rmtree(os.path.join(DIST, "BibleWidget"), ignore_errors=True)
+    clear_build(os.path.join(DIST, "BibleWidget"))
     make_assets()
     run_pyinstaller()
     app_dir = os.path.join(DIST, "BibleWidget")

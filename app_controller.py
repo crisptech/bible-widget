@@ -17,7 +17,7 @@ import crash_log
 import updater
 from paths import data_path, folder_writable
 from version import VERSION
-from verses import VerseList
+from verses import Favorites, VerseList
 from verse_card import VerseCard
 from tray_icon import make_tray_icon, taskbar_is_light
 from bible_loader import (
@@ -56,7 +56,7 @@ class AppController(QObject):
         self.shown_translation = ""
         self._error_shown = False  # the "No verses found" card is showing
         self._toast_action = None  # what clicking the current tray notification does
-        self.favorites = VerseList(data_path("favorites.json"))
+        self.favorites = Favorites(data_path("favorites.json"), on_failed=self._favorites_not_saved)
         self.history = VerseList(data_path("history.json"), cap=HISTORY_SIZE)
         self._history_pos = 0  # 0 = the newest history entry; Back steps to older ones
         self._prayer_windows = []
@@ -548,10 +548,18 @@ class AppController(QObject):
         if folder_writable(paths.DATA_DIR):
             return False
         log.warning("Cannot write to %s: settings, favorites and history will not be saved", paths.DATA_DIR)
+        self._tell_not_saved()
+        return True
+
+    def _favorites_not_saved(self):
+        """A favorite was added or removed, but its file could not be written."""
+        log.warning("A change to your favorites could not be saved in %s", paths.DATA_DIR)
+        self._tell_not_saved()
+
+    def _tell_not_saved(self):
         self._notify(self.tr("Settings can't be saved in the Bible Widget folder. "
                              "Move it somewhere you can write to, such as Documents."),
                      lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(paths.DATA_DIR)))
-        return True
 
     def _on_toast_clicked(self):
         action, self._toast_action = self._toast_action, None

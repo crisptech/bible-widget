@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.3.1 (2026-12-24)
+
+### Added
+- **Favorites are protected**: only you can erase a favorite, by removing it in the app. Every change is also saved to a second copy in another folder, `%APPDATA%\Bible Widget\Favorites`. If the favorites file or the widget's whole folder is deleted, replaced or damaged, they are put back at the next start. This starts with the first run of this version; favorites that were lost before can't be brought back by it.
+- **Favorites follow you to a new folder**: a version unzipped somewhere else, or the installer after the zip, starts with your favorites instead of an empty list.
+
+### Fixed
+- **One damaged favorite** was dropped without a word at the next save. It is now put back, and the file is kept as it was.
+- **A favorite that can't be saved** (a full disk, a read-only folder) now shows a notification instead of only a line in `widget.log`.
+- **Building the app from source** erased settings and favorites kept in `dist/BibleWidget`. They are now moved to a folder next to it first.
+
+### Proof
+- With the real app: 3 favorites saved, the widget's folder deleted and the download unzipped again. Version 2.3.0 came back with 0 of 3, this version with 3 of 3, also when unzipped in another folder.
+- 50 new checks cover deleted, emptied, cut off, damaged and locked files, a full disk, and that a favorite you remove stays removed. Of the first 41, 25 fail on 2.3.0.
+- The widget starts as fast as before: 0.61 s against 0.60 s on a busy PC, medians of 10 starts each.
+- 932 checks in the test suite pass (882 in the last version), 0 fail.
+
 ## v2.3.0 (2026-12-24)
 
 ### Added

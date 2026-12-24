@@ -32,7 +32,7 @@ def start(action, **popen):
     return p
 
 
-def finish(p, timeout=40):
+def finish(p, timeout=90):  # a crashed app stays until Windows has written its report: slow on a busy PC
     try:
         return p.wait(timeout)
     except subprocess.TimeoutExpired:

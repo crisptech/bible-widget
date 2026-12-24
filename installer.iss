@@ -100,5 +100,11 @@ begin
   if (CurUninstallStep = usPostUninstall) and DirExists(Data) then
     if SuppressibleMsgBox('Also delete your settings, favorites and history?' + #13#10#13#10 + Data,
                           mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+    begin
       DelTree(Data, True, True, True);
+      { The second copy of these favorites (paths.py), not those of an unzipped copy of the app }
+      DelTree(ExpandConstant('{userappdata}\Bible Widget\Favorites\installed.json*'), False, True, False);
+      RemoveDir(ExpandConstant('{userappdata}\Bible Widget\Favorites'));
+      RemoveDir(ExpandConstant('{userappdata}\Bible Widget'));
+    end;
 end;

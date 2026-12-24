@@ -240,7 +240,7 @@ def start_run():
         previous = written = None
     except OSError:
         previous, written = "", None
-    crash_text = _take_crash_text()
+    crash_text = _without_handled(_take_crash_text())
     if previous is not None:
         report = _report_previous(previous, crash_text, written)
     elif crash_text:
@@ -293,7 +293,8 @@ def _parse_pid_file(text):
 
 
 # Errors that Windows raises and handles itself, which faulthandler writes down all the same: a
-# call to another program refused because a message was being handled (seen at shutdown and sign-out)
+# call to another program refused because a message was being handled (seen at shutdown and sign-out,
+# and in runs that then went on)
 _HANDLED_ERRORS = ("Windows fatal exception: code 0x8001010d",)
 _CRASH_START_RE = re.compile(r"^(?=Windows fatal exception: |Fatal Python error: )", re.M)
 
@@ -305,6 +306,15 @@ def _split_crash_text(text):
         if part.strip():
             (handled if part.startswith(_HANDLED_ERRORS) else crashes).append(part.strip())
     return "\n".join(crashes), "\n".join(handled)
+
+
+def _without_handled(crash_text):
+    """crash.log's text without the errors that ended nothing, which get one line of their own."""
+    crash_text, handled = _split_crash_text(crash_text)
+    if handled:
+        log.info("Windows raised an error and handled it itself, which ends nothing (%s)",
+                 ", ".join(sorted(set(re.findall(r"0x[0-9a-f]+(?=\s*$)", handled, re.M)))))
+    return crash_text
 
 
 def _boot_time():
@@ -343,10 +353,6 @@ def _look_up(target, *args):
 def _report_previous(previous, crash_text, written=None):
     facts = _parse_pid_file(previous)
     pid = facts.get("pid")
-    crash_text, handled = _split_crash_text(crash_text)
-    if handled:
-        log.info("crash.log held only errors that Windows handled itself, which end nothing (%s)",
-                 ", ".join(sorted(set(re.findall(r"0x[0-9a-f]+(?=\s*$)", handled, re.M)))))
     if facts.get("ended"):
         log.info("The last run (pid %s) was ended at %s: %s", pid, facts.get("ended_at", "?"), facts["ended"])
         if crash_text:

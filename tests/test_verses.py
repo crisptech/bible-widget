@@ -302,13 +302,13 @@ check("a book name on its own, five words long", vs.parse_reference(own("vi_viet
 check("a reference with a direction mark", vs.parse_reference("\u200fيوحنا 3:16", "ar_svd")[1:3], (3, 16))
 check("a direction mark after it", vs.parse_reference("John 3:16\u200f", "en_kjv"), ("John", 3, 16, 16))
 
-# Very long input stays fast and never fails
-t0 = time.perf_counter()
+# Very long input stays fast and never fails (its own processor time: other programs can't slow the test down)
+t0 = time.process_time()
 check("20,000 digits are not a reference", vs.parse_reference("1" * 20000 + "x", "en_kjv"), None)
 check("a 5,000-digit chapter is not a reference", vs.parse_reference("John " + "9" * 5000, "en_kjv"), None)
 long_words = vs.search_words(" ".join(["love"] * 2000), "en_kjv")
-R.check("very long input is handled in under half a second", time.perf_counter() - t0 < 0.5,
-        f"{time.perf_counter() - t0:.2f} s")
+R.check("very long input is handled in under half a second", time.process_time() - t0 < 0.5,
+        f"{time.process_time() - t0:.2f} s")
 
 # ----- Searches typed the way keyboards type them -----
 def hits(q, abbr):

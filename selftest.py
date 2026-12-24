@@ -37,6 +37,7 @@ def run():
 
     tmp = tempfile.mkdtemp(prefix="BibleWidget-selftest-")
     paths.DATA_DIR = tmp
+    paths.SAFE_DIR = os.path.join(tmp, "safe")  # never your own favorites
     settings.forget()
     startup.repair = lambda: None
     updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # only the check asked for below goes online

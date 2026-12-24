@@ -1,10 +1,12 @@
 """Finding verses (by reference or by words) and the favorites / history lists."""
 
+import os
 import re
 import logging
 import datetime
 import unicodedata
 import bible_loader as bl
+import paths
 from paths import SavedFile
 
 log = logging.getLogger("bible_widget")
@@ -485,11 +487,16 @@ class VerseList:
         self.path = path
         self.cap = cap
         self._file = SavedFile(path)
-        self.entries = [e for e in self._file.load(lambda data: isinstance(data, list)) or [] if isinstance(e, dict)
-                        and all(isinstance(e.get(k), str) for k in ("ref", "text", "translation"))]
+        self._found = self._file.load(lambda data: isinstance(data, list))  # None: no file, or not readable
+        self.entries = self._usable(self._found or [])
+
+    @staticmethod
+    def _usable(entries):
+        return [e for e in entries if isinstance(e, dict)
+                and all(isinstance(e.get(k), str) for k in ("ref", "text", "translation"))]
 
     def _save(self):
-        self._file.save(self.entries)
+        return self._file.save(self.entries)
 
     def find_index(self, ref, translation):
         for i, e in enumerate(self.entries):
@@ -520,3 +527,90 @@ class VerseList:
     def clear(self):
         self.entries = []
         self._save()
+
+
+class Favorites(VerseList):
+    """Your favorites. Only removing one in the app erases it: every change is also written to a
+    second copy in another folder (paths.SAFE_DIR), and whatever is missing from the file at the
+    next start is put back from there. A copy of the app that never had favorites, such as a new
+    version unzipped in another folder, starts with those of the copy used last.
+    `on_failed()` is called when a change could not be saved."""
+
+    def __init__(self, path, on_failed=None):
+        super().__init__(path)
+        self._on_failed = on_failed
+        copy_path = paths.favorites_copy()
+        self._copy = SavedFile(copy_path)
+        saved = own = self._read_copy(self._copy)
+        if saved is None and self._found is None and not self._file.blocked:
+            saved = self._last_used(os.path.basename(copy_path))
+        before = len(self.entries)
+        self._put_back(self._usable(saved or []))
+        restored = len(self.entries) - before
+        if restored:
+            log.warning("%d favorites were missing from %s and were put back", restored, os.path.basename(path))
+        if self._found is not None and before < len(self._found):
+            self._file.keep_as_is()  # an entry in it makes no sense
+        if not self._file.blocked and self.entries != (self._found or []):
+            self._file.save(self.entries)
+        if self.entries != (own or []):
+            self._save_copy()
+
+    @staticmethod
+    def _read_copy(file):
+        data = file.load(lambda d: isinstance(d, dict) and isinstance(d.get("favorites"), list))
+        return None if data is None else data["favorites"]
+
+    def _last_used(self, own_name):
+        """The favorites of the copy of the app that saved some last, or None."""
+        found = []
+        try:
+            for entry in os.scandir(paths.SAFE_DIR):
+                if entry.name.endswith(".json") and entry.name != own_name:
+                    found.append((entry.stat().st_mtime, entry.path))
+        except OSError:
+            pass  # none yet
+        for _, path in sorted(found, reverse=True):
+            saved = self._read_copy(SavedFile(path))
+            if saved is not None:
+                return saved
+        return None
+
+    def _put_back(self, saved):
+        """Add what is missing, each right after the one it used to follow."""
+        at = 0
+        for e in saved:
+            i = self.find_index(e["ref"], e["translation"])
+            if i < 0:
+                self.entries.insert(at, e)
+                i = at
+            at = i + 1
+
+    def _catch_up(self):
+        """If another program had the file locked at the start, its favorites join the list now."""
+        if self._file.blocked:
+            self._file.blocked = False
+            self._put_back(self._usable(self._file.load(lambda data: isinstance(data, list)) or []))
+
+    def add(self, *args, **kwargs):
+        self._catch_up()
+        super().add(*args, **kwargs)
+
+    def remove(self, *args):
+        self._catch_up()
+        super().remove(*args)
+
+    def _save_copy(self):
+        try:
+            os.makedirs(paths.SAFE_DIR, exist_ok=True)
+        except OSError:
+            log.exception("Could not make the folder for the second copy of the favorites")
+            return False
+        return self._copy.save({"folder": os.path.dirname(os.path.abspath(self.path)), "favorites": self.entries})
+
+    def _save(self):
+        self._save_copy()
+        saved = super()._save()
+        if not saved and self._on_failed is not None:
+            self._on_failed()
+        return saved

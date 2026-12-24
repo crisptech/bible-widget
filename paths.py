@@ -4,12 +4,17 @@ APP_DIR is the program: the source folder, or the folder holding BibleWidget.exe
 prayers/ next to it. DATA_DIR is what is yours: settings, favorites, history and logs. Running from
 source or from the unzipped download they are the same folder, so the whole app can be moved in one
 piece. A copy put in place by the installer (which leaves INSTALLED_MARK next to the exe) keeps your
-files in %LOCALAPPDATA%\\Bible Widget, where uninstalling leaves them alone."""
+files in %LOCALAPPDATA%\\Bible Widget, where uninstalling leaves them alone.
+
+SAFE_DIR holds a second copy of your favorites, away from both, so that deleting or replacing a
+folder can't take them along."""
 
 import os
 import sys
 import json
 import time
+import shutil
+import hashlib
 import logging
 import datetime
 
@@ -33,6 +38,8 @@ def _data_dir(app_dir):
 
 
 DATA_DIR = _data_dir(APP_DIR)
+SAFE_DIR = os.path.join(os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming"),
+                        "Bible Widget", "Favorites")
 
 
 def app_path(*parts):
@@ -42,6 +49,15 @@ def app_path(*parts):
 def data_path(*parts):
     """Always looked up here, so tests can point DATA_DIR at a temp folder."""
     return os.path.join(DATA_DIR, *parts)
+
+
+def favorites_copy():
+    """The second copy of this app's favorites. Each unzipped copy of the app has one of its own,
+    named after its folder; the uninstaller knows the installed one's name."""
+    if is_installed():
+        return os.path.join(SAFE_DIR, "installed.json")
+    folder = os.path.normcase(os.path.realpath(DATA_DIR))
+    return os.path.join(SAFE_DIR, hashlib.sha256(folder.encode("utf-8", "replace")).hexdigest()[:16] + ".json")
 
 
 def make_data_dir():
@@ -134,8 +150,20 @@ class SavedFile:
                     time.sleep(0.1)
         return None
 
+    def _aside(self):
+        return f"{self.path}.damaged-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}"
+
+    def keep_as_is(self):
+        """Keep a copy of the file as it is now, before a save leaves out a part that makes no sense."""
+        kept = self._aside()
+        try:
+            shutil.copyfile(self.path, kept)
+            log.warning("Kept a copy of %s as %s", os.path.basename(self.path), os.path.basename(kept))
+        except OSError:
+            log.exception("Could not keep a copy of %s", os.path.basename(self.path))
+
     def _keep_aside(self):
-        kept = f"{self.path}.damaged-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}"
+        kept = self._aside()
         self.blocked = True
         try:
             os.replace(self.path, kept)

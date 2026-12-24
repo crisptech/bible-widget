@@ -69,9 +69,11 @@ try:
             and not os.path.exists(pid_file))
 
     # start_widget.vbs starts widget_window.py next to it
+    if os.path.exists(marker):
+        os.remove(marker)  # left by the stand-ins above: only what the launcher starts counts here
     subprocess.run(["wscript", "//nologo", os.path.join(folder, "start_widget.vbs")], timeout=30)
     end = time.monotonic() + 20
-    while time.monotonic() < end and not os.path.exists(marker):
+    while time.monotonic() < end and not (os.path.exists(marker) and os.path.getsize(marker)):
         time.sleep(0.2)
     started_with = open(marker, encoding="utf-8").read() if os.path.exists(marker) else None
     R.check("start_widget.vbs starts the widget", started_with is not None)

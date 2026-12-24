@@ -128,4 +128,8 @@ R.check("...with this version, the installer's checksum and the app id",
         all(f"PackageVersion: {VERSION}\n" in t for t in texts.values())
         and updater.sha256_of(setup).upper() in texts["CrispTech.BibleWidget.installer.yaml"]
         and f"'{installed.APP_ID}_is1'" in texts["CrispTech.BibleWidget.installer.yaml"])
+build.write_checksum(setup)
+line = open(setup + ".sha256", "rb").read()
+R.check("a .sha256 file is one line that sha256sum -c can read",
+        line == f"{updater.sha256_of(setup)}  {os.path.basename(setup)}\n".encode(), line)
 R.finish()

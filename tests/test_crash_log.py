@@ -165,6 +165,46 @@ report, lines = previous_run(5, "2026-11-19T08:41:13", "", "2026-11-20T08:35:00"
                              ended="ended_at=2026-11-20T08:34:40\nended=Windows is shutting down or signing out\n")
 R.check("a shutdown with the error Windows handled is not a warning", report is None and lines
         and all(level == "INFO" for level, _ in lines), lines)
+# Windows can write its report a moment after the crash, on a slow PC after the widget is running again
+def late_report(alive_ago_s, empty_looks):
+    """The log lines, and the number of look-ups, when Windows' report shows up after `empty_looks`."""
+    now = datetime.datetime.now()
+    looks, waits, real_sleep = [], [], time.sleep
+    sample = SAMPLE.replace("2026-11-10T20:47:51.58Z", datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.00Z"))
+
+    def run(command):
+        looks.append(command)
+        return sample if len(looks) > empty_looks else ""
+    lines = Lines()
+    lines.lines = []
+    real_run, crash_log._run = crash_log._run, run
+    crash_log.time.sleep = lambda s: waits.append(s)
+    crash_log.log.addHandler(lines)
+    crash_log.log.setLevel(logging.INFO)
+    try:
+        seen = (now - datetime.timedelta(seconds=alive_ago_s)).isoformat(timespec="seconds")
+        started = (now - datetime.timedelta(seconds=alive_ago_s + 60)).isoformat(timespec="seconds")
+        crash_log._report_previous(f"{0x1c4c0}\nstarted={started}\nalive={seen}\nresources=60 MB memory\n", "")
+        for t in threading.enumerate():
+            if t.name == "windows-report":
+                t.join(10)
+    finally:
+        crash_log.time.sleep = real_sleep
+        crash_log._run = real_run
+        crash_log.log.removeHandler(lines)
+    return "\n".join(m for _, m in lines.lines), len(looks), sum(waits)
+
+
+text, looks, waited = late_report(30, 2)
+R.check("a Windows crash report written late is still found", "Windows crash report for pid 115904" in text
+        and "made no crash" not in text, (looks, text))
+text, looks, waited = late_report(30, 99)
+R.check("...and with none after a few looks, it says so once", text.count("made no crash or hang report") == 1
+        and 1 < looks <= 6 and waited <= 15, (looks, waited, text))
+text, looks, waited = late_report(3600, 99)
+R.check("...without waiting when the last run ended long ago", "made no crash or hang report" in text
+        and looks == 1 and waited == 0, (looks, waited, text))
+
 boot = crash_log._boot_time()
 R.check("the PC's start time is read, and lies in the past", boot is not None and boot < datetime.datetime.now(), boot)
 

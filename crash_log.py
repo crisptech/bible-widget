@@ -39,6 +39,7 @@ CRASH_FILE = "crash.log"
 _state = {"app_dir": None, "crash_file": None, "started": None, "last_summary": None, "ended": False,
           "marked": None}
 _pid_lock = threading.Lock()  # Windows reports an ending on a thread of its own
+REPORT_WAITS_S = (1, 2, 4)  # Windows can write its crash report a moment after the crash
 ENDING_S = 60  # Windows ends the app within this time of saying so, unless the shutdown is cancelled
 _console_handler = None  # kept so the callback is not freed while Windows can call it
 
@@ -325,8 +326,17 @@ def _restarted_since(last_seen):
         return None
 
 
+def _just_ended(last_seen):
+    """Whether a run last seen at this local time may have ended only moments ago."""
+    try:
+        ago = datetime.datetime.now() - datetime.datetime.fromisoformat(last_seen)
+    except (TypeError, ValueError):
+        return False
+    return ago.total_seconds() < HEARTBEAT_MS / 1000 + 60
+
+
 def _look_up(target, *args):
-    """Read the event log in the background: it can take a second."""
+    """Read the event log in the background: it can take a few seconds."""
     threading.Thread(target=target, args=args, daemon=True, name="windows-report").start()
 
 
@@ -366,7 +376,7 @@ def _report_previous(previous, crash_text, written=None):
     log.warning("%s", report)
     if pid:
         # Windows' own crash or hang report, found by the process number
-        _look_up(_log_windows_report, pid, facts.get("started") or written)
+        _look_up(_log_windows_report, pid, facts.get("started") or written, last_seen)
     return report
 
 
@@ -497,10 +507,20 @@ def _log_restart(pid, started, last_seen):
              f"a blue screen, stop code 0x{code:x}" if code else "a power cut, a freeze or the reset button")
 
 
-def _log_windows_report(pid, started=None):
-    reports = windows_reports(pid)
-    if started:  # a reused process number from before this run is someone else's
-        reports = [r for r in reports if r["time"][:19] >= _utc(started)]
+def _log_windows_report(pid, started=None, last_seen=None):
+    def look():
+        reports = windows_reports(pid)
+        if started:  # a reused process number from before this run is someone else's
+            reports = [r for r in reports if r["time"][:19] >= _utc(started)]
+        return reports
+
+    reports = look()
+    if not reports and _just_ended(last_seen):
+        for wait in REPORT_WAITS_S:
+            time.sleep(wait)
+            reports = look()
+            if reports:
+                break
     if not reports:
         log.info("Windows made no crash or hang report for pid %s (it was ended from outside, or ended itself "
                  "without a fault).", pid)

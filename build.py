@@ -139,7 +139,7 @@ def make_zip(app_dir):
 
 
 def write_checksum(path):
-    with open(path + ".sha256", "w", encoding="ascii") as f:
+    with open(path + ".sha256", "w", encoding="ascii", newline="\n") as f:  # sha256sum -c can't read \r\n
         f.write(f"{sha256_file(path)}  {os.path.basename(path)}\n")
 
 

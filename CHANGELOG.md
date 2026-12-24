@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Crash log missed a late report**: when the widget was started again right after a crash, `widget.log` could say Windows made no crash report, because Windows was still writing it. It now looks again for a few seconds.
+- **Checksum files work with `sha256sum -c`**: the `.sha256` files had Windows line endings, which that tool can't read.
+
 ## v2.2.0 (2026-12-23)
 
 ### Added

@@ -57,7 +57,8 @@ class Results:
             self.passed += 1
         else:
             self.failed.append(f"{name}  ({detail})" if detail != "" else name)
-            print("FAILED:", self.failed[-1], flush=True)
+            # On one line: run_tests.py shows only the lines that start with FAILED
+            print("FAILED:", self.failed[-1].replace("\n", " | "), flush=True)
 
     def finish(self):
         print(f"{self.passed} passed, {len(self.failed)} failed", flush=True)

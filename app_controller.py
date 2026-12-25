@@ -8,7 +8,7 @@ import datetime
 import logging
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices
-from PySide6.QtCore import Qt, QObject, QTimer, Signal, QUrl
+from PySide6.QtCore import Qt, QEvent, QObject, QPoint, QRect, QTimer, Signal, QUrl
 import paths
 import settings
 import startup
@@ -17,6 +17,7 @@ import crash_log
 import updater
 from paths import data_path, folder_writable
 from version import VERSION
+from notes import Notes
 from verses import Favorites, VerseList
 from verse_card import VerseCard
 from popup import Popup
@@ -29,6 +30,7 @@ from prayer_window import PrayerWindow
 from menu_strings import get_string, get_available_languages, install_qt_translator
 
 MODE_INTERVALS = {"hourly": 3600000, "random": 900000}  # daily is scheduled for midnight
+TITLE_BAR = 40  # at most, in Qt's units: a window's own size is without it
 HISTORY_SIZE = 100
 RTL_MENU_LANGUAGES = ("ar", "fa", "he")  # menus and windows read from right to left
 PRAYERS = (("lords-prayer", "The Lord's Prayer"), ("jonahs-prayer", "Jonah's Prayer"),
@@ -58,6 +60,7 @@ class AppController(QObject):
         self._error_shown = False  # the "No verses found" card is showing
         self._toast_action = None  # what clicking the current tray notification does
         self.favorites = Favorites(data_path("favorites.json"), on_failed=self._favorites_not_saved)
+        self.notes = Notes(data_path("notes.json"), on_failed=self._favorites_not_saved)
         self.history = VerseList(data_path("history.json"), cap=HISTORY_SIZE)
         self._history_pos = 0  # 0 = the newest history entry; Back steps to older ones
         self._prayer_windows = []
@@ -71,6 +74,7 @@ class AppController(QObject):
 
         self.card = VerseCard(self.settings)
         self.card.menu_requested.connect(self._open_context_menu)
+        self.card.double_clicked.connect(lambda: self.has_passage() and self.open_verses("read", self.current()))
         self.card.screens_changed.connect(self._refit_prayers)
         self.card.system_changed.connect(self._refresh_tray_icon)
 
@@ -136,7 +140,7 @@ class AppController(QObject):
             menu.addSeparator()
         add(s("Next Verse"), lambda: self.show_new_verse(manual=True))
         add(s("Copy Verse"), self.copy_verse)
-        add(s("Verses..."), self.open_verses)
+        add(s("Bible") + "...", lambda: self.open_verses("read"))
         prayers_menu = menu.addMenu(s("Prayers"))
         for prayer_id, name in PRAYERS:
             action = QAction(s(name), prayers_menu)
@@ -210,6 +214,9 @@ class AppController(QObject):
         for action in verse_actions:
             action.setEnabled(self.has_passage())  # nothing to keep while an error is showing
         menu.addSeparator()
+        read = menu.addAction(s("Read Chapter"))
+        read.setEnabled(self.has_passage())
+        read.triggered.connect(lambda: self.open_verses("read", current))
         menu.addAction(s("Find a Verse...")).triggered.connect(lambda: self.open_verses("find"))
         menu.addAction(s("Favorites & History...")).triggered.connect(lambda: self.open_verses("favorites"))
         menu.addSeparator()
@@ -299,9 +306,38 @@ class AppController(QObject):
         if getattr(self, attr, None) is window:
             setattr(self, attr, None)
 
-    def _center(self, window):
-        """On the screen the card is on."""
-        window.move(self.card.home_screen().availableGeometry().center() - window.rect().center())
+    def _place(self, window, name, size=None):
+        """Open a window where it was last closed, or on the screen the card is on; `size`: its first
+        size, for one whose size is remembered too."""
+        if size:
+            window.resize(*size)
+        x, y, width, height = self.settings.windows.get(name, (0, 0, 0, 0))
+        if size and width and height:
+            window.resize(width, height)
+        spot = QRect(x, y, window.width(), window.height())
+        screen = QGuiApplication.screenAt(spot.center()) if width else None
+        room = (screen or self.card.home_screen()).availableGeometry()
+        if size:
+            window.resize(min(window.width(), room.width() - 2), min(window.height(), room.height() - TITLE_BAR))
+        if screen is None:  # never moved, or its screen is gone
+            x, y = (room.center() - window.rect().center()).toTuple()
+        window.move(max(room.left(), min(x, room.right() + 1 - window.width())),
+                    max(room.top(), min(y, room.bottom() + 1 - window.height() - TITLE_BAR)))
+        window.installEventFilter(self)
+        window.setProperty("place", name)
+
+    def eventFilter(self, window, event):
+        """Remember where a window is when it goes (by Esc too, which sends no Close); not when it is
+        minimized, which is not the app's doing."""
+        if event.type() == QEvent.Hide and not event.spontaneous() and window.property("place"):
+            area = window.normalGeometry() if window.isMaximized() or window.isMinimized() else window.geometry()
+            place = [window.x(), window.y(), area.width(), area.height()]
+            if window.isMaximized() or window.isMinimized():
+                place[:2] = [area.x(), area.y()]
+            if self.settings.windows.get(window.property("place")) != place:
+                self.settings.windows[window.property("place")] = place
+                self.settings.save()
+        return False
 
     def open_settings(self, page="general"):
         if self._settings_window is None:
@@ -309,24 +345,23 @@ class AppController(QObject):
             window = SettingsWindow(self)
             window.setAttribute(Qt.WA_DeleteOnClose)
             window.destroyed.connect(lambda _=None, w=window: self._forget("_settings_window", w))
-            self._center(window)
+            self._place(window, "settings")
             self._settings_window = window
         self._settings_window.show_page(page)
         self._bring_to_front(self._settings_window)
 
-    def open_verses(self, tab="find"):
+    def open_verses(self, tab="find", passage=None):
         if self._verses_window is None:
             from verses_window import VersesWindow
             window = VersesWindow(self)
             window.setAttribute(Qt.WA_DeleteOnClose)
             window.destroyed.connect(lambda _=None, w=window: self._forget("_verses_window", w))
-            window.resize(760, 500)
-            self._center(window)
+            self._place(window, "bible", (1060, 720))
             self._verses_window = window
         else:
             self._verses_window.refresh()
         self._bring_to_front(self._verses_window)
-        self._verses_window.show_tab(tab)
+        self._verses_window.show_tab(tab, passage)
 
     def _refresh_verses_window(self):
         if self._verses_window is not None and self._verses_window.isVisible():
@@ -340,7 +375,13 @@ class AppController(QObject):
             if (window._prayer_id, window._translation_abbr, window._lang) == (prayer_id, abbr, self.menu_lang):
                 self._bring_to_front(window)
                 return window
-        window = PrayerWindow(abbr, prayer_id, self.menu_lang, screen=self.card.home_screen())
+        x, y, width, height = self.settings.windows.get("prayer", (0, 0, 0, 0))
+        home = self.card.home_screen()
+        # Where one was last closed, if that is on the screen the widget is on now
+        at = QPoint(x, y) if width and home and home.geometry().contains(QRect(x, y, width, height).center()) else None
+        window = PrayerWindow(abbr, prayer_id, self.menu_lang, screen=home, at=at)
+        window.installEventFilter(self)
+        window.setProperty("place", "prayer")
         window.setAttribute(Qt.WA_DeleteOnClose)
         self._prayer_windows.append(window)
         window.destroyed.connect(lambda _=None, w=window: self._forget_prayer(w))
@@ -459,6 +500,12 @@ class AppController(QObject):
         if saved:  # otherwise a notification has said that it could not be
             self._say_favorite(added, ref, over or self.card)
 
+    def set_note(self, keys, color=None, note=None):
+        """Give verses (as notes.verse_key names them) a highlight or a note; "" takes it away."""
+        saved = self.notes.set(keys, color, note)
+        self._refresh_verses_window()
+        return saved
+
     def _say_favorite(self, added, ref, over):
         if self._popup is None:
             self._popup = Popup()
@@ -519,8 +566,11 @@ class AppController(QObject):
         return thread
 
     def _finish_saves(self, timeout=15):
-        """Wait (on quit) for image files still being written, while the widget still exists;
-        otherwise the app could be torn down under a worker that is about to report back."""
+        """On quit: save a note that was just typed, and wait for image files still being written, while
+        the widget still exists; otherwise the app could be torn down under a worker that is about to
+        report back."""
+        if self._verses_window is not None:
+            self._verses_window.reader.panel.save_note()
         deadline = time.monotonic() + timeout
         for thread in self._save_threads:
             thread.join(max(0.0, deadline - time.monotonic()))
@@ -567,8 +617,8 @@ class AppController(QObject):
         return True
 
     def _favorites_not_saved(self):
-        """A favorite was added or removed, but its file could not be written."""
-        log.warning("A change to your favorites could not be saved in %s", paths.DATA_DIR)
+        """A favorite or a note was changed, but its file could not be written."""
+        log.warning("A change to your favorites or notes could not be saved in %s", paths.DATA_DIR)
         self._tell_not_saved()
 
     def _tell_not_saved(self):
@@ -639,6 +689,7 @@ class AppController(QObject):
             window = UpdateWindow(self, self.available_update)
             window.setAttribute(Qt.WA_DeleteOnClose)
             window.destroyed.connect(lambda _=None, w=window: self._forget("_update_window", w))
+            self._place(window, "update", (520, 420))
             self._update_window = window
         self._bring_to_front(self._update_window)
 

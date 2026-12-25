@@ -89,16 +89,17 @@ n = vw.find_tree.topLevelItemCount()
 R.check("word search fills the list", n == len(vs.search_words("living water", "en_kjv")) and n > 0, n)
 
 
-def buttons(page_index):
-    page = vw.tabs.widget(page_index)
+def buttons(tab):
+    page = vw.tabs.widget(vw.TABS.index(tab))
     return [b.text() for b in page.findChildren(QPushButton)]
 
 
-R.check("Find buttons", buttons(0) == ["Search", "Show on Widget", "Add to Favorites", "Copy Verse", "Save as Image"],
-        buttons(0))
-R.check("Favorites buttons", buttons(1) == ["Show on Widget", "Copy Verse", "Save as Image", "Remove"], buttons(1))
-R.check("History buttons", buttons(2) == ["Clear History", "Show on Widget", "Add to Favorites", "Copy Verse",
-                                          "Save as Image"], buttons(2))
+R.check("Find buttons", buttons("find") == ["Search", "Show on Widget", "Read Chapter", "Add to Favorites", "Copy Verse",
+                                            "Save as Image"], buttons("find"))
+R.check("Favorites buttons", buttons("favorites") == ["Show on Widget", "Read Chapter", "Copy Verse", "Save as Image",
+                                                      "Remove"], buttons("favorites"))
+R.check("History buttons", buttons("history") == ["Clear History", "Show on Widget", "Read Chapter", "Add to Favorites",
+                                                  "Copy Verse", "Save as Image"], buttons("history"))
 R.check("no button takes Enter", not any(b.autoDefault() or b.isDefault() for b in vw.findChildren(QPushButton)))
 
 # Keyboard: Enter shows the selected verse, Ctrl+C copies it
@@ -119,7 +120,8 @@ qt.processEvents()  # let the menu open, as it does before anyone can click it
 labels = [a.text() for a in vw._menu.actions()]
 vw._menu.close(); qt.processEvents()
 R.check("the window is active again after the menu", QApplication.activeWindow() is vw)
-R.check("right-click menu on Find", labels == ["Show on Widget", "Add to Favorites", "Copy Verse", "Save as Image"],
+R.check("right-click menu on Find", labels == ["Show on Widget", "Read Chapter", "Add to Favorites", "Copy Verse",
+                                                  "Save as Image"],
         labels)
 
 # Add to favorites from Find, then Delete removes it on the Favorites tab
@@ -134,7 +136,7 @@ R.check("Delete removes the favorite", len(w.favorites.entries) == 0 and vw.favo
 
 # Ctrl+F goes back to Find with the search box ready
 QTest.keyClick(vw.favorites_tree, Qt.Key_F, Qt.ControlModifier); qt.processEvents()
-R.check("Ctrl+F opens Find", vw.tabs.currentIndex() == 0 and vw.query.hasFocus())
+R.check("Ctrl+F opens Find", vw.TABS[vw.tabs.currentIndex()] == "find" and vw.query.hasFocus())
 w.open_verses("history"); R.check("reopening reuses the window", w._verses_window is vw)
 
 
@@ -165,7 +167,7 @@ qt.processEvents()
 menu = w._context_menu
 labels = [a.text().replace("&&", "&") for a in menu.actions() if not a.isSeparator()]
 R.check("right-click menu items", labels == ["Back", "Next Verse", "Add to Favorites", "Copy Verse", "Save as Image",
-                                             "Find a Verse...", "Favorites & History...", "Settings..."], labels)
+                                             "Read Chapter", "Find a Verse...", "Favorites & History...", "Settings..."], labels)
 R.check("Back disabled with an empty history", not menu.actions()[0].isEnabled())
 menu.close()
 # The verse changes while the menu is open (the timer): Copy Verse still copies the one it was opened on
@@ -179,7 +181,7 @@ w._context_menu.close()
 R.check("right-click Copy Verse copies the verse the menu was opened on",
         QApplication.clipboard().text() == "Jesus wept.\nJohn 11:35 (KJV)", repr(QApplication.clipboard().text()))
 labels = [a.text() for a in w._menu.actions() if not a.isSeparator()]
-R.check("tray menu items", labels == ["Next Verse", "Copy Verse", "Verses...", "Prayers", "Show Widget", "Settings...",
+R.check("tray menu items", labels == ["Next Verse", "Copy Verse", "Bible...", "Prayers", "Show Widget", "Settings...",
                                       "Check for Updates", "Exit"], labels)
 
 # ----- Notifications run their own action only -----

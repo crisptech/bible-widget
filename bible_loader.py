@@ -10,8 +10,9 @@ _BIBLES_DIR = app_path("bibles")
 # Your own Bibles, when they have a folder apart (a copy the installer put in place)
 _YOUR_BIBLES_DIR = data_path("bibles") if DATA_DIR != APP_DIR else None
 _CACHE = OrderedDict()  # {abbreviation: bible_dict}, least recently used first
-_CACHE_SIZE = 3
+_CACHE_SIZE = 4  # the one being read, and three to compare it with
 _ABBREVIATIONS = []  # ordered list of available abbreviations (files on disk)
+_HEADINGS = {}  # {abbreviation: {book: {chapter: {verse: heading over it}}}}, for those that have any
 _ALL_STARTS = {}  # {abbreviation: (verse count, [(first index, book, chapter, sorted verses), ...])}
 _FAILED = set()  # translations whose file could not be loaded (tried once per run)
 _LANGUAGE_NAMES = {}  # {abbreviation: {"lang": "English", "name": "King James Version"}}
@@ -300,6 +301,20 @@ def _normalize_bible(data, abbr=""):
     return {}
 
 
+def _read_headings(data, bible):
+    """{book: {chapter: {verse: heading}}} from a file whose books carry "headings"."""
+    if not isinstance(data, list) or len(data) != len(bible):
+        return {}
+    found = {}
+    for name, entry in zip(bible, data):
+        chapters = entry.get("headings") if isinstance(entry, dict) else None
+        if isinstance(chapters, dict):
+            found[name] = {int(c): {int(v): text.strip() for v, text in verses.items()
+                                    if _is_number(v) and isinstance(text, str) and text.strip()}
+                           for c, verses in chapters.items() if _is_number(c) and isinstance(verses, dict)}
+    return found
+
+
 def _is_number(key):
     # isdecimal, not isdigit: "²".isdigit() is True, but int("²") fails
     return str(key).strip().isdecimal()
@@ -356,7 +371,12 @@ def _split_embedded_verses(bible):
 def _load_file(filepath, abbr=""):
     """Load a single JSON Bible file."""
     try:
-        return _split_embedded_verses(_normalize_bible(read_json(filepath), abbr))
+        data = read_json(filepath)
+        bible = _split_embedded_verses(_normalize_bible(data, abbr))
+        headings = _read_headings(data, bible)
+        if headings:
+            _HEADINGS[abbr] = headings
+        return bible
     except (OSError, ValueError, TypeError, AttributeError) as e:
         # Unreadable, not UTF-8, not JSON, or not shaped like a Bible: skip this file
         logging.getLogger("bible_widget").warning("Could not load %s: %s", os.path.basename(filepath), e)
@@ -383,7 +403,40 @@ def _load_data(translation=None):
     while len(_CACHE) > _CACHE_SIZE:
         evicted, _ = _CACHE.popitem(last=False)
         _ALL_STARTS.pop(evicted, None)
+        _HEADINGS.pop(evicted, None)
     return bible
+
+
+# ----- For reading: books, chapters and headings -----
+
+def get_books(translation):
+    """The names of a translation's books, in its order."""
+    return list(_load_data(translation))
+
+
+def get_chapters(translation, book):
+    """The numbers of a book's chapters."""
+    return sorted(_load_data(translation).get(book, ()))
+
+
+def get_headings(translation, book, chapter):
+    """{verse: the heading over it}; empty for a Bible without any."""
+    _load_data(translation)
+    return _HEADINGS.get(translation, {}).get(book, {}).get(chapter, {})
+
+
+def step_chapter(translation, book, chapter, step):
+    """The (book, chapter) one before (-1) or after (1) this one, across books; None at the ends."""
+    here = get_chapters(translation, book)
+    at = here.index(chapter) + step if chapter in here else -1
+    if 0 <= at < len(here):
+        return book, here[at]
+    books = get_books(translation)
+    at = books.index(book) + step if book in books else -1
+    if not 0 <= at < len(books):
+        return None
+    chapters = get_chapters(translation, books[at])
+    return books[at], chapters[0 if step > 0 else -1]
 
 
 def _get_all_starts(translation):

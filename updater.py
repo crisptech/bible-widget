@@ -9,7 +9,7 @@ Checking sends one anonymous request to the public GitHub API. Installing (stand
    version and waits for it to confirm it started; if it does not, everything is put back and the
    old version is started again.
 Only files that ship in the zip are replaced, and files the old release shipped that the new one
-does not are removed (kept aside if the user edited them). Settings, favorites, history and any
+does not are removed (kept aside if the user edited them). Settings, favorites, notes, history and any
 Bibles the user added are never touched."""
 
 import os

@@ -55,7 +55,7 @@ def make_assets():
     with open(os.path.join(ASSETS, "version_info.txt"), "w", encoding="utf-8") as f:
         f.write(VERSION_INFO.format(t=numbers, v=VERSION))
     with open(os.path.join(ASSETS, "installed.txt"), "w", encoding="utf-8") as f:
-        f.write("This copy was put here by the Bible Widget installer. Your settings, favorites and history "
+        f.write("This copy was put here by the Bible Widget installer. Your settings, favorites, notes and history "
                 "are in %LOCALAPPDATA%\\Bible Widget. Keep this file: the app finds them by it.\n")
 
 
@@ -68,7 +68,8 @@ def run_pyinstaller():
 # What the download takes from each data folder (not Thumbs.db, notes, or a Bible kept aside as
 # en_kjv.json.edited-<date>): bibles/ and prayers/ sit next to the exe so users can add
 # translations, and the README's screenshots come along so it reads the same as on GitHub
-SHIPPED_DATA = {"bibles": ".json", "prayers": ".json", "screenshots": ".png"}
+SHIPPED_DATA = {"bibles": ".json", "prayers": ".json", "screenshots": ".png",
+                "study": (".json", ".txt")}
 
 
 def data_files():

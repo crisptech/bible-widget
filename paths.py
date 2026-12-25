@@ -6,8 +6,8 @@ source or from the unzipped download they are the same folder, so the whole app 
 piece. A copy put in place by the installer (which leaves INSTALLED_MARK next to the exe) keeps your
 files in %LOCALAPPDATA%\\Bible Widget, where uninstalling leaves them alone.
 
-SAFE_DIR holds a second copy of your favorites, away from both, so that deleting or replacing a
-folder can't take them along."""
+SAFE_DIR and SAFE_NOTES_DIR hold a second copy of your favorites and notes, away from both, so that
+deleting or replacing a folder can't take them along."""
 
 import os
 import sys
@@ -40,6 +40,8 @@ def _data_dir(app_dir):
 DATA_DIR = _data_dir(APP_DIR)
 SAFE_DIR = os.path.join(os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming"),
                         "Bible Widget", "Favorites")
+# Apart from the favorites: 2.3.1 and 2.4.0 look through that folder and take any other file for a damaged one
+SAFE_NOTES_DIR = os.path.join(os.path.dirname(SAFE_DIR), "Notes")
 
 
 def app_path(*parts):
@@ -51,13 +53,13 @@ def data_path(*parts):
     return os.path.join(DATA_DIR, *parts)
 
 
-def favorites_copy():
-    """The second copy of this app's favorites. Each unzipped copy of the app has one of its own,
-    named after its folder; the uninstaller knows the installed one's name."""
+def safe_copy(safe_dir):
+    """The second copy of this app's favorites or notes. Each unzipped copy of the app has one of its
+    own, named after its folder; the uninstaller knows the installed one's name."""
     if is_installed():
-        return os.path.join(SAFE_DIR, "installed.json")
+        return os.path.join(safe_dir, "installed.json")
     folder = os.path.normcase(os.path.realpath(DATA_DIR))
-    return os.path.join(SAFE_DIR, hashlib.sha256(folder.encode("utf-8", "replace")).hexdigest()[:16] + ".json")
+    return os.path.join(safe_dir, hashlib.sha256(folder.encode("utf-8", "replace")).hexdigest()[:16] + ".json")
 
 
 def make_data_dir():

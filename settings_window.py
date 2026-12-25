@@ -2,19 +2,20 @@
 
 from PySide6.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPushButton, QCheckBox,
-    QComboBox, QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog
+    QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog
 )
 from PySide6.QtGui import QFont, QDesktopServices, QIcon, QPixmap
 from PySide6.QtCore import Qt, QSize, QUrl
 import paths
 import startup
 import themes
+from app_style import Combo
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
 from bible_loader import get_available_translations
 from menu_strings import get_available_languages, get_translated_language_name
 
-FEEDBACK_URL = f"https://github.com/{REPO}/issues/new/choose"
+FEEDBACK_URL = f"https://github.com/{REPO}/discussions"
 # Where a reader can suggest a better wording for a machine-translated menu
 TRANSLATION_ISSUE_URL = f"https://github.com/{REPO}/issues/new?title=Menu%20translation%20({{lang}})"
 PAGES = (("general", "General"), ("appearance", "Appearance"), ("updates", "Updates"), ("about", "About"))
@@ -106,12 +107,12 @@ class SettingsWindow(QDialog):
     @staticmethod
     def _combo(items, current, slot):
         """A list to choose from: [(value, label)]. slot(value) runs only when the user picks one."""
-        combo = QComboBox()
+        combo = Combo()
         for value, label in items:
             combo.addItem(label, value)
         combo.setCurrentIndex(max(0, combo.findData(current)))
         combo.setMaxVisibleItems(20)
-        combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        combo.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
         combo.setMinimumContentsLength(30)
         combo.activated.connect(lambda i: slot(combo.itemData(i)))
         return combo
@@ -336,6 +337,10 @@ class SettingsWindow(QDialog):
         link = _label(f'<a href="https://github.com/{REPO}">github.com/{REPO}</a> &nbsp;·&nbsp; Crisp Tech')
         link.setOpenExternalLinks(True)
         layout.addWidget(link)
+        credit = _label(f'{tr("Related")}: <a href="https://www.openbible.info/labs/cross-references/">'
+                        'OpenBible.info</a> (CC BY)')
+        credit.setOpenExternalLinks(True)
+        layout.addWidget(credit)
         row = QHBoxLayout()
         row.addWidget(self._button(tr("Send Feedback"), lambda: QDesktopServices.openUrl(QUrl(FEEDBACK_URL))))
         row.addWidget(self._button(tr("Open Settings Folder"),

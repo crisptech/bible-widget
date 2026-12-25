@@ -251,6 +251,7 @@ USER_FILES = {"corner.txt": "br\nX\non", "colors.txt": "text=#ffffdc00\n", "tran
               "updates.txt": "auto=off\nskip=\n",
               "favorites.json": '[{"ref": "John 3:16", "text": "For God", "translation": "en_kjv", "at": "x"}]',
               "notes.json": '[{"verse": "43.3.16", "color": "blue", "note": "By heart"}]',
+              "plan.json": '[{"plan": "gospels", "read": ["40.1"], "active": true, "finished": "", "at": "2027-01-01T08:00:00"}]',
               "history.json": "[]", os.path.join("bibles", "my_added_bible.json"): '{"Genesis": {"1": {"1": "x"}}}'}
 
 

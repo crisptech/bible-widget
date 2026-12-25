@@ -117,7 +117,7 @@ Sources: eBible.org (https://ebible.org), the CrossWire Bible Society (https://c
 
 `study/cross_references.txt` is made from the cross-references of OpenBible.info (https://www.openbible.info/labs/cross-references/, downloaded December 2026), under the Creative Commons Attribution license (https://creativecommons.org/licenses/by/4.0/). It was changed: only the links with the most votes are kept, at most 20 for a verse, in a shorter form.
 
-`study/verse_map.json` was worked out from the Bible texts above by `tools/make_verse_map.py`, and is part of this app.
+`study/verse_map.json` was worked out from the Bible texts above by `tools/make_verse_map.py`, and is part of this app. So are `study/chapter_lengths.txt`, counted from the King James Version by `tools/make_chapter_lengths.py`, and `study/well_known.txt`, a list of references chosen for this app.
 
 ## Menu text
 

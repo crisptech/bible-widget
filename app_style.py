@@ -1,9 +1,9 @@
 """The look of the app's windows, light or dark as Windows is set: colours, and how buttons, lists and
 text fields are drawn. The card on the desktop and the prayers have colours of their own."""
 
-from PySide6.QtCore import Qt, QPointF, QRectF
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QComboBox, QStyleFactory, QToolButton
+from PySide6.QtCore import Qt, QEvent, QPointF, QRectF, QSize
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPalette, QPen
+from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QStyleFactory, QToolButton, QWidget
 
 LIGHT = {
     "window": "#f3f3f1", "surface": "#ffffff", "raised": "#ffffff", "hover": "#ebebe8", "pressed": "#deded9",
@@ -20,6 +20,26 @@ DARK = {
 }
 
 READING_FONTS = ["Sitka Text", "Sitka", "Georgia", "Segoe UI"]
+# To choose from, those of them Windows has: made for reading, and in Windows 10 and 11
+FONTS = ("Segoe UI", "Calibri", "Verdana", "Trebuchet MS", "Sitka Text", "Georgia", "Cambria", "Constantia",
+         "Palatino Linotype", "Times New Roman")
+
+
+def installed_fonts():
+    return [name for name in FONTS if QFontDatabase.hasFamily(name)]
+
+
+def reading_fonts(chosen):
+    """The font for the text of the Bible, and those that stand in for it."""
+    return ([chosen] if chosen else []) + READING_FONTS
+
+
+def card_font(chosen, size):
+    """A font for the card on the desktop and the prayers."""
+    font = QFont("Segoe UI", size)
+    if chosen:
+        font.setFamilies([chosen, "Segoe UI"])
+    return font
 
 
 def is_dark():
@@ -61,6 +81,7 @@ QPushButton:disabled, QToolButton:disabled {{ color: {muted}; background: transp
 QPushButton[main="true"] {{ background: {accent}; color: {on_accent}; border-color: {accent}; font-weight: 600; }}
 QPushButton[main="true"]:disabled {{ background: transparent; color: {muted}; border-color: {line}; }}
 QToolButton[arrow="true"] {{ padding: 0 0 4px 0; }}
+QToolButton[small="true"] {{ padding: 0; }}
 QToolButton:checked {{ border-color: {accent}; }}
 QLineEdit, QComboBox {{
     background: {surface}; color: {text}; border: 1px solid {field_line}; border-radius: 6px; padding: 6px 10px; min-height: 18px;
@@ -102,6 +123,9 @@ QMenu::item:selected {{ background: {hover}; }}
 QMenu::item:disabled {{ color: {muted}; }}
 QMenu::separator {{ height: 1px; background: {line}; margin: 5px 8px; }}
 QLabel[muted="true"] {{ color: {muted}; }}
+QFrame[panel="true"] {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; }}
+QProgressBar {{ background: {pressed}; border: none; border-radius: 4px; }}
+QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 """
 
 
@@ -114,6 +138,54 @@ def apply(app):
     c = colors()
     app.setPalette(_palette(c))
     app.setStyleSheet(_SHEET.format(**c))
+
+
+class Bar(QWidget):
+    """Two groups of controls, one at each end of a row; the second goes below the first where the
+    window is too narrow for both, as it is sooner in some languages than in others."""
+
+    def __init__(self, first, second):
+        super().__init__()
+        self._groups = []
+        for widgets in (first, second):
+            group = QWidget()
+            row = QHBoxLayout(group)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            for widget in widgets:
+                row.addWidget(widget)
+            self._groups.append(group)
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setSpacing(8)
+        self._grid.setColumnStretch(0, 1)
+        self._rows = 0
+        self._arrange(1)
+
+    def _arrange(self, rows):
+        if rows != self._rows:
+            self._rows = rows
+            first, second = self._groups
+            self._grid.addWidget(first, 0, 0, Qt.AlignLeft)
+            self._grid.addWidget(second, rows - 1, 2 - rows, Qt.AlignRight)
+
+    def _widths(self):
+        return [group.minimumSizeHint().width() for group in self._groups]
+
+    def minimumSizeHint(self):
+        return QSize(max(self._widths()), super().minimumSizeHint().height())
+
+    def _fit(self):
+        self._arrange(1 if sum(self._widths()) + 24 <= self.width() else 2)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit()
+
+    def event(self, event):
+        if event.type() == QEvent.LayoutRequest:  # a label got longer, or a button came or went
+            self._fit()
+        return super().event(event)
 
 
 class Swatch(QToolButton):

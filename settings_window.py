@@ -1,15 +1,16 @@
-"""The Settings window: General, Appearance, Updates and About. Every change applies at once."""
+"""The Settings window: General, Appearance, Text, Updates and About. Every change applies at once."""
 
 from PySide6.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPushButton, QCheckBox,
     QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog
 )
 from PySide6.QtGui import QFont, QDesktopServices, QIcon, QPixmap
-from PySide6.QtCore import Qt, QSize, QUrl
+from PySide6.QtCore import Qt, QLocale, QSize, QTime, QUrl
 import paths
 import startup
 import themes
-from app_style import Combo
+from app_style import Combo, installed_fonts
+from settings import READING_SIZES
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
 from bible_loader import get_available_translations
@@ -18,8 +19,11 @@ from menu_strings import get_available_languages, get_translated_language_name
 FEEDBACK_URL = f"https://github.com/{REPO}/discussions"
 # Where a reader can suggest a better wording for a machine-translated menu
 TRANSLATION_ISSUE_URL = f"https://github.com/{REPO}/issues/new?title=Menu%20translation%20({{lang}})"
-PAGES = (("general", "General"), ("appearance", "Appearance"), ("updates", "Updates"), ("about", "About"))
+PAGES = (("general", "General"), ("appearance", "Appearance"), ("text", "Text"), ("updates", "Updates"), ("about", "About"))
 MODES = (("hourly", "Every hour"), ("random", "Every 15 minutes"), ("daily", "Every day"))
+SPEEDS = (("slow", "Slow"), ("normal", "Normal"), ("fast", "Fast"), ("faster", "Very Fast"))
+CARD_SIZES = (("small", "Small"), ("normal", "Normal"), ("large", "Large"), ("extra", "Extra Large"))
+VERSES = (("all", "The whole Bible"), ("known", "Well-known passages"))
 COLORS = (("text", "Verse Text"), ("backdrop", "Background"), ("separator", "Separator Line"))
 
 
@@ -128,6 +132,16 @@ class SettingsWindow(QDialog):
         form.addRow(tr("Translation"), self.translation)
         self.mode = self._combo([(m, tr(label)) for m, label in MODES], c.settings.mode, c.set_mode)
         form.addRow(tr("New verse"), self.mode)
+        self.verses = self._combo([(v, tr(label)) for v, label in VERSES], c.settings.verses, c.set_verses)
+        form.addRow(tr("Verses from"), self.verses)
+        times = [f"{hour:02}:{minute:02}" for hour in range(24) for minute in (0, 30)]
+        if c.settings.reminder and c.settings.reminder not in times:  # one written into the file by hand
+            times = sorted(times + [c.settings.reminder])
+        clock = QLocale.system()
+        self.reminder = self._combo([("", tr("Off"))] + [
+            (at, clock.toString(QTime.fromString(at, "HH:mm"), QLocale.ShortFormat)) for at in times],
+            c.settings.reminder, c.set_reminder)
+        form.addRow(tr("Daily reminder"), self.reminder)
         languages = [(code, f"{name} ({code})") for code, name in get_available_languages()]
         self.language = self._combo(languages, c.menu_lang, c.set_language)
         form.addRow(tr("Menu Language"), self.language)
@@ -215,6 +229,35 @@ class SettingsWindow(QDialog):
         layout.addWidget(self.color_options)
         self._build_colors(self.color_options)
         self._show_theme_options()
+
+    # ----- Text -----
+
+    def _build_text(self, layout):
+        c, tr = self._controller, self._tr
+        # How large the text is, and its font: on the widget (and the prayers), and in the Bible window
+        fonts = [("", tr("Usual font"))] + [(name, name) for name in installed_fonts()]
+        form = QFormLayout()
+        form.setVerticalSpacing(10)
+        self.card_size = self._combo([(v, tr(label)) for v, label in CARD_SIZES], c.settings.card_size,
+                                     lambda size: c.set_card(size=size))
+        form.addRow(tr("Widget size"), self.card_size)
+        self.card_font = self._combo(fonts, c.settings.card_font, lambda font: c.set_card(font=font))
+        form.addRow(tr("Widget font"), self.card_font)
+        self.reading_size = self._combo([(n, f"{n} pt") for n in READING_SIZES], c.settings.reading_size,
+                                        lambda size: c.set_reading(size=size))
+        form.addRow(tr("Bible text size"), self.reading_size)
+        self.reading_font = self._combo(fonts, c.settings.reading_font, lambda font: c.set_reading(font=font))
+        form.addRow(tr("Bible font"), self.reading_font)
+        self.listen_speed = self._combo([(v, tr(label)) for v, label in SPEEDS], c.settings.listen_speed, c.set_listen_speed)
+        form.addRow(tr("Listening speed"), self.listen_speed)
+        for combo in (self.card_font, self.reading_font):
+            for i in range(1, combo.count()):
+                combo.setItemData(i, QFont(combo.itemData(i), 10), Qt.FontRole)
+        layout.addLayout(form)
+
+    def reading_changed(self):
+        """The text size was changed in the Bible window."""
+        self.reading_size.setCurrentIndex(self.reading_size.findData(self._controller.settings.reading_size))
 
     def _pick_theme(self, name):
         self._controller.settings.theme = name

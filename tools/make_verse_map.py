@@ -198,7 +198,8 @@ def with_neighbours(links):
 
 def keep_equal_chapters(links, joined, standard, other):
     """Where a chapter has the same verses as in the KJV, a sentence or two on the other side of a verse
-    number does not make it count differently: that takes four verses or more."""
+    number does not make it count differently: that takes four verses or more, or all of them (Psalm 133
+    has three, and is 134 in the KJV in some Bibles)."""
     numbers = [[defaultdict(list) for _ in standard] for _ in range(2)]
     for side, books in zip(numbers, (standard, other)):
         for chapters, rows in zip(side, books):
@@ -206,7 +207,7 @@ def keep_equal_chapters(links, joined, standard, other):
                 chapters[c].append(v)
     moved = Counter((book, c) for book, c, v, sc, sv in links if (sc, sv) != (c, v))
     same = {(book, c) for book, c in moved
-            if moved[book, c] < 4 and numbers[0][book - 1][c] == numbers[1][book - 1][c]}
+            if moved[book, c] < min(4, len(numbers[1][book - 1][c])) and numbers[0][book - 1][c] == numbers[1][book - 1][c]}
     links = [(book, c, v, c, v) if (book, c) in same else (book, c, v, sc, sv) for book, c, v, sc, sv in links]
     return links, [j for j in joined if (j[0], j[3]) not in same]
 

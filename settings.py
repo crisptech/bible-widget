@@ -5,6 +5,7 @@ once and leaves them where they are. A value that makes no sense falls back to i
 touching the others, and settings a newer version added are kept as they are."""
 
 import os
+import re
 import logging
 from paths import SavedFile, data_path, read_text
 
@@ -13,10 +14,19 @@ log = logging.getLogger("bible_widget")
 FILE = "settings.json"
 RANDOM = "random"  # translation: a different Bible each time
 MODES = ("hourly", "daily", "random")
+VERSES = ("all", "known")  # any verse of the whole Bible, or the well-known passages only
 CORNERS = ("tl", "tr", "bl", "br")
 PLAIN = "plain"  # theme: the see-through card in your own colours
 THEMES = (PLAIN, "starry_night", "aurora", "sunrise", "ocean", "heavenly_light", "nebula", "bokeh")
+CARD_SIZES = {"small": 0.8, "normal": 1.0, "large": 1.25, "extra": 1.5}  # the widget, and the text in it
+READING_SIZES = (9, 10, 11, 13, 15, 18, 21, 25, 30)  # points, in the Bible window
+LISTEN_SPEEDS = {"slow": 0.8, "normal": 1.0, "fast": 1.25, "faster": 1.5}  # how fast it is read aloud
+READING_SIZE = 13
 THEME_CHANGES = ("daily", "verse", "same")  # when a painted theme gets a new picture
+
+
+def _is_time(value):
+    return isinstance(value, str) and (value == "" or re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value) is not None)
 
 
 def _is_position(value):
@@ -35,6 +45,10 @@ def _is_names(value):
     return isinstance(value, list) and len(value) <= 3 and all(isinstance(v, str) for v in value)
 
 
+def _is_font(value):
+    return isinstance(value, str) and re.fullmatch(r"[^'\"\\;{}]{0,100}", value) is not None  # one that is not installed is passed over
+
+
 def _is_colors(value):
     return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
 
@@ -44,6 +58,9 @@ FIELDS = {
     "translation": (RANDOM, lambda v: isinstance(v, str) and bool(v)),
     "language": ("en", lambda v: isinstance(v, str) and bool(v)),
     "mode": ("hourly", lambda v: v in MODES),
+    "verses": ("all", lambda v: v in VERSES),
+    "reminder": ("", _is_time),  # "08:30": a notification at that time of day; "" is none
+    "reminded": ("", lambda v: isinstance(v, str)),  # the day of the last one, as 2027-01-31
     "corner": ("tr", lambda v: v in CORNERS),
     "screen": ("", lambda v: isinstance(v, str)),
     "snap": (True, lambda v: isinstance(v, bool)),
@@ -52,6 +69,12 @@ FIELDS = {
     "theme": (PLAIN, lambda v: v in THEMES),
     "theme_changes": ("daily", lambda v: v in THEME_CHANGES),
     "theme_picture": (0, lambda v: type(v) is int and 0 <= v < 10 ** 9),  # which of its pictures, counted
+    "card_size": ("normal", lambda v: v in CARD_SIZES),
+    "card_font": ("", _is_font),  # "": the app's own choice
+    "reading_bible": ("", lambda v: isinstance(v, str)),  # the one last chosen in the Read tab, for the plans
+    "reading_font": ("", _is_font),
+    "reading_size": (READING_SIZE, lambda v: type(v) is int and v in READING_SIZES),
+    "listen_speed": ("normal", lambda v: v in LISTEN_SPEEDS),
     "study_panel": (True, lambda v: isinstance(v, bool)),  # shown beside the text in the Read tab
     "compare": (["en_bsb", "en_kjv"], _is_names),  # the Bibles to compare with
     "windows": ({}, _is_places),  # where each window was closed: {window: [x, y, width, height]}

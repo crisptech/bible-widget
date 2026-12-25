@@ -3,24 +3,25 @@ several; what can be done with it is in the bar below."""
 
 import bisect
 import math
-from PySide6.QtCore import Qt, QPoint, QPointF, QRectF, Signal
+from PySide6.QtCore import Qt, QPoint, QPointF, QRectF, QUrl, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QGuiApplication, QKeySequence, QPainter, QPainterPath, QPen, QShortcut, QTextBlockFormat, QTextCharFormat,
+    QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPainter, QPainterPath, QPen, QShortcut, QTextBlockFormat, QTextCharFormat,
     QTextCursor, QTextDocument, QTextLength, QTextLine, QTextTableFormat
 )
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QSplitter, QTextEdit, QToolButton, QVBoxLayout, QWidget
+    QApplication, QLabel, QPushButton, QSplitter, QTextEdit, QToolButton, QVBoxLayout, QWidget
 )
 import app_style
 import bible_loader as bl
+import plans
 import verses
 import versification
-from app_style import Combo, Swatch
+from app_style import Bar, Combo, Swatch
 from notes import COLORS, verse_key
+from settings import LISTEN_SPEEDS, READING_SIZE, READING_SIZES
 from study_panel import StudyPanel
 
-TEXT_WIDTH = 640  # the widest a line of text gets: longer ones are hard to follow
-TEXT_PT = 13
+TEXT_WIDTH = 640  # the widest a line of text of the usual size gets: longer ones are hard to follow
 SIDE = 16  # beside the text: room for the marking around it, and for the dot of a note
 LINE_HEIGHT = 126  # percent
 TALL_SCRIPTS = ("hi", "ta")  # their fonts have wide spacing of their own
@@ -31,9 +32,11 @@ POETRY = {18, 19, 20, 22, 25}  # Job, Psalms, Proverbs, Song of Solomon, Lamenta
 class ChapterText(QTextEdit):
     """One chapter. `clicked(verse, extend)` when a verse is clicked."""
     clicked = Signal(int, bool)
+    zoomed = Signal(int)  # Ctrl+wheel: 1 for larger, -1 for smaller text
 
-    def __init__(self):
+    def __init__(self, settings):
         super().__init__()
+        self._settings = settings
         self.setReadOnly(True)
         self.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -41,21 +44,25 @@ class ChapterText(QTextEdit):
         self.viewport().setCursor(Qt.ArrowCursor)
         self._starts, self._spans = [], []  # where each verse starts, and (verse, start, end)
         self._chosen = None
+        self._spoken = None  # the verse being read aloud
         self._highlights, self._noted = {}, set()  # {verse: colour}, and the verses with a note
         self._pressed = None
         self._columns = 1
 
-    @staticmethod
-    def _formats():
+    def _formats(self):
         """How the text and the small verse numbers look."""
         c = app_style.colors()
         body = QTextCharFormat()
-        body.setFontFamilies(app_style.READING_FONTS)
-        body.setFontPointSize(TEXT_PT)
+        body.setFontFamilies(app_style.reading_fonts(self._settings.reading_font))
+        body.setFontPointSize(self._settings.reading_size)
         body.setForeground(QColor(c["text"]))
         number = QTextCharFormat(body)
         number.setForeground(QColor(c["accent"]))
         return body, number
+
+    def _title_size(self):
+        """Large text needs no title that is larger still in proportion."""
+        return self._settings.reading_size + 10
 
     def _new_document(self):
         document = QTextDocument(self)
@@ -92,11 +99,11 @@ class ChapterText(QTextEdit):
         body, number = self._formats()
         head = QTextCharFormat()
         head.setFontFamilies(["Segoe UI"])
-        head.setFontPointSize(TEXT_PT - 3)
+        head.setFontPointSize(self._settings.reading_size * 10 / READING_SIZE)
         head.setFontWeight(QFont.DemiBold)
         head.setForeground(QColor(c["muted"]))
         big = QTextCharFormat(body)
-        big.setFontPointSize(TEXT_PT + 10)
+        big.setFontPointSize(self._title_size())
         document = self._new_document()
         cursor = QTextCursor(document)
         cursor.beginEditBlock()
@@ -136,11 +143,11 @@ class ChapterText(QTextEdit):
         body, number = self._formats()
         heading = QTextCharFormat()
         heading.setFontFamilies(["Segoe UI"])
-        heading.setFontPointSize(TEXT_PT - 1)
+        heading.setFontPointSize(self._settings.reading_size * 12 / READING_SIZE)
         heading.setFontWeight(QFont.DemiBold)
         heading.setForeground(QColor(c["muted"]))
         big = QTextCharFormat(body)
-        big.setFontPointSize(TEXT_PT + 10)
+        big.setFontPointSize(self._title_size())
 
         def block(above, below, line=line_height):
             f = QTextBlockFormat()
@@ -182,13 +189,22 @@ class ChapterText(QTextEdit):
         self._chosen = (first, last) if first is not None else None
         self.viewport().update()
         if scroll and self._chosen:
-            start = next((s for v, s, _ in self._spans if v >= first), None)
-            if start is not None:
-                cursor = QTextCursor(self.document())
-                cursor.setPosition(start)
-                top, height = self.cursorRect(cursor).top(), self.viewport().height()
-                if not 0 <= top <= height * 0.7:
-                    self.verticalScrollBar().setValue(int(self.verticalScrollBar().value() + top - height * 0.3))
+            self._bring_into_view(first)
+
+    def _bring_into_view(self, verse):
+        start = next((s for v, s, _ in self._spans if v >= verse), None)
+        if start is not None:
+            top, height = self._top(start), self.viewport().height()
+            if not 0 <= top <= height * 0.7:
+                self.verticalScrollBar().setValue(int(self.verticalScrollBar().value() + top - height * 0.3))
+
+    def follow(self, verse):
+        """Mark the verse being read aloud (None: none), and scroll along unless you scrolled elsewhere."""
+        before = next(((s, e) for v, s, e in self._spans if v == self._spoken), None)
+        if verse is not None and (before is None or self._in_view(*before)):
+            self._bring_into_view(verse)
+        self._spoken = verse
+        self.viewport().update()
 
     def _shapes(self, start, end):
         """Where the text between two positions is: a rectangle for each line of it."""
@@ -220,7 +236,7 @@ class ChapterText(QTextEdit):
 
     def paintEvent(self, event):
         """The chosen verses are marked behind the text."""
-        if self._chosen or self._highlights or self._noted:
+        if self._chosen or self._highlights or self._noted or self._spoken:
             c = app_style.colors()
             painter = QPainter(self.viewport())
             painter.setRenderHint(QPainter.Antialiasing)
@@ -228,10 +244,11 @@ class ChapterText(QTextEdit):
             for verse, start, end in self._spans:
                 chosen = self._chosen is not None and self._chosen[0] <= verse <= self._chosen[1]
                 color = self._highlights.get(verse)
-                if not (chosen or color or verse in self._noted) or not self._in_view(start, end):
+                spoken = verse == self._spoken
+                if not (chosen or color or spoken or verse in self._noted) or not self._in_view(start, end):
                     continue
                 shapes = self._shapes(start, end)
-                if chosen or color:
+                if chosen or color or spoken:
                     path = QPainterPath()
                     for shape in shapes:
                         one = QPainterPath()
@@ -240,6 +257,12 @@ class ChapterText(QTextEdit):
                     painter.setPen(QPen(QColor(c["accent"]), 1.5) if chosen else Qt.NoPen)
                     painter.setBrush(QColor(c[color or "selected"]))
                     painter.drawPath(path)
+                    if spoken:
+                        tint = QColor(c["accent"])
+                        tint.setAlpha(70)
+                        painter.setPen(Qt.NoPen)
+                        painter.setBrush(tint)
+                        painter.drawPath(path)
                 if verse in self._noted and shapes:
                     first = shapes[0]
                     rtl = self.document().findBlock(start).textDirection() == Qt.RightToLeft
@@ -252,12 +275,39 @@ class ChapterText(QTextEdit):
 
     def _fit(self):
         """Keep the text in a column of a comfortable width, in the middle."""
-        side = max(10, (self.width() - (TEXT_WIDTH if self._columns == 1 else 10 ** 4)) // 2)
+        widest = TEXT_WIDTH * self._settings.reading_size // READING_SIZE if self._columns == 1 else 10 ** 4
+        side = max(10, (self.width() - widest) // 2)
         self.setViewportMargins(side, 0, max(8, side - 14), 0)
 
     def resizeEvent(self, event):
         self._fit()
         super().resizeEvent(event)
+
+    def wheelEvent(self, event):
+        if event.modifiers() & Qt.ControlModifier:  # Qt's own zoom does not reach text with a size of its own
+            if event.angleDelta().y():
+                self.zoomed.emit(1 if event.angleDelta().y() > 0 else -1)
+            return event.accept()
+        super().wheelEvent(event)
+
+    def anchor(self):
+        """What to keep in place while the look of the text changes: (position in it, height on show)."""
+        chosen = next((s for v, s, _ in self._spans if self._chosen and v == self._chosen[0]), None)
+        for position in (chosen, self.cursorForPosition(QPoint(self.viewport().width() // 2, 4)).position()):
+            if position is not None:
+                top = self._top(position)
+                if 0 <= top <= self.viewport().height():
+                    break
+        return position, top
+
+    def _top(self, position):
+        cursor = QTextCursor(self.document())
+        cursor.setPosition(min(position, self.document().characterCount() - 1))
+        return self.cursorRect(cursor).top()
+
+    def put_back(self, anchor):
+        position, top = anchor
+        self.verticalScrollBar().setValue(self.verticalScrollBar().value() + self._top(position) - top)
 
     def verse_at(self, point):
         cursor = self.cursorForPosition(point)
@@ -306,52 +356,51 @@ class ReaderView(QWidget):
         self.books.activated.connect(lambda _: self.go(self.translation, self.books.currentText(), None))
         self.chapters.activated.connect(lambda _: self.go(self.translation, self.book, self.chapters.currentData()))
         self.translations.activated.connect(lambda _: self.change_translation(self.translations.currentData()))
-        top = QHBoxLayout()
-        top.setSpacing(8)
-        for widget in (self.previous, self.books, self.chapters, self.next):
-            top.addWidget(widget)
-        top.addStretch(1)
+        self.smaller = self._size_button("A\u2212", tr("Smaller Text"), -1)
+        self.larger = self._size_button("A+", tr("Larger Text"), 1)
         self.side_by_side = self._toggle(tr("Side by Side"), self._show_columns)
         self.study = self._toggle(tr("Study"), self._show_panel)
-        top.addWidget(self.translations)
-        top.addWidget(self.side_by_side)
-        top.addWidget(self.study)
+        self.listen = QToolButton()
+        self.listen.setText(tr("Listen"))
+        self.listen.setCheckable(True)
+        self.listen.setMaximumHeight(32)
+        self.listen.clicked.connect(lambda on: self.start_listening() if on else self.stop_listening())
+        self._speech = None  # made when Listen is first clicked
+        self.translations.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
+        self.translations.setMinimumContentsLength(20)
+        top = Bar((self.previous, self.books, self.chapters, self.next, self.smaller, self.larger),
+                  (self.translations, self.listen, self.side_by_side, self.study))
 
-        self.text = ChapterText()
+        self.text = ChapterText(controller.settings)
         self.text.clicked.connect(self._on_click)
+        self.text.zoomed.connect(self.zoom)
 
         self.chosen_label = QLabel()
         font = QFont(self.chosen_label.font())
         font.setWeight(QFont.DemiBold)
         self.chosen_label.setFont(font)
-        bar = QHBoxLayout()
-        bar.setSpacing(8)
-        bar.addWidget(self.chosen_label)
-        bar.addSpacing(4)
         self.swatches = []
         for color, label in (*zip(COLORS, ("Yellow", "Green", "Blue", "Pink", "Purple")), ("", "No Highlight")):
             swatch = Swatch(color, tr(label))
             swatch.clicked.connect(lambda _=False, c=color: self._highlight(c))
-            bar.addWidget(swatch)
             self.swatches.append(swatch)
-        bar.addStretch(1)
         self.actions = []
         for label, slot in (("Add to Favorites", self._toggle_favorite), ("Copy Verse", self._copy),
                             ("Save as Image", self._save_image), ("Show on Widget", self._show)):
             button = QPushButton(tr(label))
             button.setAutoDefault(False)
             button.clicked.connect(lambda _=False, s=slot: s())
-            bar.addWidget(button)
             self.actions.append(button)
         self.favorite_button = self.actions[0]
         self.favorite_button.setText(tr("Remove from Favorites"))
         self.favorite_button.setMinimumWidth(self.favorite_button.sizeHint().width())
         self.actions[-1].setProperty("main", True)
+        bar = Bar((self.chosen_label, *self.swatches), self.actions)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 12, 0, 0)
         layout.setSpacing(12)
-        layout.addLayout(top)
+        layout.addWidget(top)
         self.panel = StudyPanel(controller)
         self.panel.go.connect(self._go_related)
         self.panel.back.connect(self._go_back)
@@ -367,13 +416,34 @@ class ReaderView(QWidget):
         self.study.setChecked(controller.settings.study_panel)
         self.panel.setVisible(controller.settings.study_panel)
         layout.addWidget(self.split, 1)
-        layout.addLayout(bar)
+        # Under the text while it is read aloud
+        self.listen_label = QLabel()
+        self.pause_button, self.stop_button = QPushButton(tr("Pause")), QPushButton(tr("Stop"))
+        self.pause_button.clicked.connect(self._pause)
+        self.stop_button.clicked.connect(self.stop_listening)
+        for button in (self.pause_button, self.stop_button):
+            button.setAutoDefault(False)
+        self.listen_bar = Bar((self.listen_label,), (self.pause_button, self.stop_button))
+        self.listen_bar.hide()
+        layout.addWidget(self.listen_bar)
+        # Under a chapter that belongs to the reading plan
+        self.plan_label = QLabel()
+        self.plan_button = QPushButton()
+        self.plan_button.setAutoDefault(False)
+        self.plan_button.clicked.connect(lambda: self._plan_step())
+        self._plan_step = lambda: None
+        self.plan_bar = Bar((self.plan_label,), (self.plan_button,))
+        layout.addWidget(self.plan_bar)
+        layout.addWidget(bar)
         for keys, step in (("Ctrl+Left", -1), ("Ctrl+Right", 1)):
             QShortcut(QKeySequence(keys), self, lambda s=step: self.step(s if self.layoutDirection() == Qt.LeftToRight else -s))
         for keys, step in (("Ctrl+Up", -1), ("Ctrl+Down", 1)):
             QShortcut(QKeySequence(keys), self, lambda s=step: self._step_verse(s))
+        for keys, step in (("Ctrl++", 1), ("Ctrl+=", 1), ("Ctrl+-", -1), ("Ctrl+0", 0)):
+            QShortcut(QKeySequence(keys), self, lambda s=step: self.zoom(s))
         QShortcut(QKeySequence.Copy, self, self._copy_key, context=Qt.WidgetWithChildrenShortcut)
         self._update_bar()
+        self._update_size_buttons()
 
     def _arrow(self, sign, label, step):
         button = QToolButton()
@@ -384,6 +454,16 @@ class ReaderView(QWidget):
         button.setToolTip(label)
         button.setAccessibleName(label)
         button.clicked.connect(lambda: self.step(step))
+        return button
+
+    def _size_button(self, sign, label, step):
+        button = QToolButton()
+        button.setText(sign + "\u200e")  # not turned around in Arabic
+        button.setFixedSize(38, 32)
+        button.setProperty("small", True)
+        button.setToolTip(label)
+        button.setAccessibleName(label)
+        button.clicked.connect(lambda: self.zoom(step))
         return button
 
     def _toggle(self, label, slot):
@@ -430,6 +510,7 @@ class ReaderView(QWidget):
             self.chapters.clear()
             for number in chapters:
                 self.chapters.addItem(str(number), number)
+        self.stop_listening()
         self.translation, self.book, self.chapter = translation, book, chapter
         self.chapters.setCurrentIndex(self.chapters.findData(chapter))
         self.previous.setEnabled(bl.step_chapter(translation, book, chapter, -1) is not None)
@@ -438,7 +519,92 @@ class ReaderView(QWidget):
         self.panel.show_back(None)
         self._draw()
         self.choose(first, last, scroll=True)
+        self._update_plan()
         return True
+
+    # ----- Reading aloud -----
+
+    def start_listening(self):
+        """Read aloud from the chosen verse, or from the top, to the end of the chapter."""
+        self.listen.setChecked(False)
+        if self.book is None:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)  # finding the voices can take a second
+        try:
+            if self._speech is None:
+                from speech import Speech
+                self._speech = Speech(self)
+                self._speech.reading.connect(self._on_reading)
+                self._speech.ended.connect(self._on_ended)
+                self._speech.failed.connect(lambda: self._controller.say(
+                    self._tr("Windows could not read this aloud."), self.window()))
+            found = self._speech.find_voice(self.translation.split("_")[0])
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not found:
+            if self.window().confirm("Windows has no voice for this Bible's language. You may be able to add one in "
+                                     "Windows' speech settings.", "Open Speech Settings"):
+                QDesktopServices.openUrl(QUrl("ms-settings:speech"))
+            return
+        rows = [(verse, text) for _, text, verse in verses.chapter_verses(self.translation, self.book, self.chapter)
+                if text.strip() and (not self.chosen or verse >= self.chosen[0])]
+        if not self.chosen:
+            rows.insert(0, (None, f"{self.book} {self.chapter}"))
+        self._spoken_verses = [verse for verse, _ in rows]
+        self.listen.setChecked(True)
+        self.pause_button.setText(self._tr("Pause"))
+        self.listen_bar.show()
+        self._speech.start([text for _, text in rows], LISTEN_SPEEDS[self._controller.settings.listen_speed])
+
+    def _on_reading(self, n):
+        verse = self._spoken_verses[n]
+        self.listen_label.setText(f"{self.book} {self.chapter}" + (f":{verse}" if verse else ""))
+        self.text.follow(verse)
+
+    def _pause(self):
+        if self._speech.paused:
+            self._speech.resume()
+        else:
+            self._speech.pause()
+        self.pause_button.setText(self._tr("Continue" if self._speech.paused else "Pause"))
+
+    def stop_listening(self):
+        if self._speech is not None:
+            self._speech.stop()
+
+    def _on_ended(self):
+        self.listen.setChecked(False)
+        self.listen_bar.hide()
+        self.text.follow(None)
+
+    def set_listen_speed(self, speed):
+        if self._speech is not None:
+            self._speech.set_speed(LISTEN_SPEEDS[speed])
+
+    def _update_plan(self):
+        """Under a chapter of today's reading: tick it off, then go on to the next."""
+        progress = self._controller.plans
+        plan = progress.active()
+        for day in progress.reading(plan) if plan and self.book else ():
+            chapters = plans.days(plan)[day]
+            here = [c for c in chapters if (plans.place(c, self.translation) or ())[:2] == (self.book, self.chapter)]
+            if here:
+                break
+        else:
+            return self.plan_bar.hide()
+        tr, left = self._tr, [c for c in chapters if not progress.is_read(plan, c)]
+        name = lambda chapter: plans.label(chapter, self.translation)
+        self.plan_label.setText(tr("Day {n} of {days}").format(n=day + 1, days=len(plans.days(plan))) + ":  "
+                                + ",  ".join(map(name, chapters)) if left else tr("Today's reading is done."))
+        unread = [c for c in here if c in left]
+        if unread:
+            self.plan_button.setText(tr("Mark as Read"))
+            self._plan_step = lambda: self._controller.mark_read(unread, True, over=self.window())
+        elif left:
+            self.plan_button.setText(tr("Next: {chapter}").format(chapter=name(left[0])))
+            self._plan_step = lambda: self.window().read_chapter(left[0])
+        self.plan_button.setVisible(bool(left))
+        self.plan_bar.show()
 
     def _draw(self):
         translation, book, chapter = self.translation, self.book, self.chapter
@@ -488,6 +654,28 @@ class ReaderView(QWidget):
             bar.setValue(at)
             self.choose(*(chosen or (None, None)), scroll=True)
 
+    def zoom(self, step):
+        """Larger text (1), smaller (-1) or the usual size (0)."""
+        sizes, settings = READING_SIZES, self._controller.settings
+        at = sizes.index(settings.reading_size) + step if step else sizes.index(READING_SIZE)
+        size = sizes[max(0, min(at, len(sizes) - 1))]
+        if size != settings.reading_size:
+            self._controller.set_reading(size=size)
+
+    def restyle(self):
+        """The size or the font of the text was changed: the same words stay in view."""
+        anchor = self.text.anchor() if self.book is not None else None
+        self._redraw()
+        self.panel.restyle()
+        if anchor:
+            self.text.put_back(anchor)
+        self._update_size_buttons()
+
+    def _update_size_buttons(self):
+        size = self._controller.settings.reading_size
+        self.smaller.setEnabled(size > READING_SIZES[0])
+        self.larger.setEnabled(size < READING_SIZES[-1])
+
     def recolor(self):
         """Windows changed between light and dark: the colours are in the text."""
         self._redraw()
@@ -511,6 +699,7 @@ class ReaderView(QWidget):
 
     def change_translation(self, translation):
         """The same place in another Bible, which may count it differently."""
+        self._controller.set_reading_bible(translation)
         verse = self.chosen[0] if self.chosen else None
         first = verse or next(iter(self.text._spans), (1,))[0]
         place = versification.same_verse(self.translation, self.book, self.chapter, first, translation)
@@ -589,6 +778,7 @@ class ReaderView(QWidget):
             self._mark_notes()
         self.panel.refresh_note()
         self._update_bar()
+        self._update_plan()
 
     def _toggle_favorite(self):
         if self.chosen:

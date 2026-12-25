@@ -15,15 +15,17 @@ import startup
 import themes
 import crash_log
 import updater
+import well_known
 from paths import data_path, folder_writable
 from version import VERSION
 from notes import Notes
+from plans import Progress, days, label
 from verses import Favorites, VerseList
 from verse_card import VerseCard
 from popup import Popup
 from tray_icon import make_tray_icon, taskbar_is_light
 from bible_loader import (
-    get_random_passage, get_verse_of_the_day, get_available_translations,
+    any_translation, get_random_passage, get_verse_of_the_day, get_available_translations,
     get_translation_info, get_short_name, get_translation_name, REPLACED
 )
 from prayer_window import PrayerWindow
@@ -32,6 +34,7 @@ from menu_strings import get_string, get_available_languages, install_qt_transla
 MODE_INTERVALS = {"hourly": 3600000, "random": 900000}  # daily is scheduled for midnight
 TITLE_BAR = 40  # at most, in Qt's units: a window's own size is without it
 HISTORY_SIZE = 100
+REMINDER_LENGTH = 180  # characters of the verse in a reminder: Windows cuts off much more
 RTL_MENU_LANGUAGES = ("ar", "fa", "he")  # menus and windows read from right to left
 PRAYERS = (("lords-prayer", "The Lord's Prayer"), ("jonahs-prayer", "Jonah's Prayer"),
            ("magnificat", "Mary's Magnificat"), ("jobs-prayer", "Job's Prayer"),
@@ -61,6 +64,7 @@ class AppController(QObject):
         self._toast_action = None  # what clicking the current tray notification does
         self.favorites = Favorites(data_path("favorites.json"), on_failed=self._favorites_not_saved)
         self.notes = Notes(data_path("notes.json"), on_failed=self._favorites_not_saved)
+        self.plans = Progress(data_path("plan.json"), on_failed=self._favorites_not_saved)
         self.history = VerseList(data_path("history.json"), cap=HISTORY_SIZE)
         self._history_pos = 0  # 0 = the newest history entry; Back steps to older ones
         self._prayer_windows = []
@@ -141,6 +145,7 @@ class AppController(QObject):
         add(s("Next Verse"), lambda: self.show_new_verse(manual=True))
         add(s("Copy Verse"), self.copy_verse)
         add(s("Bible") + "...", lambda: self.open_verses("read"))
+        add(s("Reading Plan") + "...", lambda: self.open_verses("plan"))
         prayers_menu = menu.addMenu(s("Prayers"))
         for prayer_id, name in PRAYERS:
             action = QAction(s(name), prayers_menu)
@@ -217,6 +222,9 @@ class AppController(QObject):
         read = menu.addAction(s("Read Chapter"))
         read.setEnabled(self.has_passage())
         read.triggered.connect(lambda: self.open_verses("read", current))
+        listen = menu.addAction(s("Listen"))
+        listen.setEnabled(self.has_passage())
+        listen.triggered.connect(lambda: self.listen(current))
         menu.addAction(s("Find a Verse...")).triggered.connect(lambda: self.open_verses("find"))
         menu.addAction(s("Favorites & History...")).triggered.connect(lambda: self.open_verses("favorites"))
         menu.addSeparator()
@@ -248,6 +256,18 @@ class AppController(QObject):
         self.show_new_verse()
         self._schedule_next()
 
+    def set_verses(self, which):
+        self.settings.verses = which
+        self.settings.save()
+        self.show_new_verse()
+
+    def set_reminder(self, at):
+        """`at`: "08:30", or "" for none. It starts tomorrow if that time has passed today."""
+        now = datetime.datetime.now()
+        self.settings.reminder = at
+        self.settings.reminded = now.date().isoformat() if at and now.strftime("%H:%M") >= at else ""
+        self.settings.save()
+
     def set_auto_update(self, enabled):
         self.settings.auto_update = bool(enabled)
         self.settings.save()
@@ -256,6 +276,40 @@ class AppController(QObject):
         self.card.apply_colors()
         for window in self._prayer_windows:
             window._apply_colors()
+
+    def set_card(self, size=None, font=None):
+        """The size of the widget with its text, and its font; the prayers follow."""
+        if size is not None:
+            self.settings.card_size = size
+        if font is not None:
+            self.settings.card_font = font
+        self.settings.save()
+        self.card.apply_size_and_font()
+        for window in self._prayer_windows:
+            window.apply_size_and_font()
+
+    def set_reading(self, size=None, font=None):
+        """The text in the Bible window."""
+        if size is not None:
+            self.settings.reading_size = size
+        if font is not None:
+            self.settings.reading_font = font
+        self.settings.save()
+        if self._verses_window is not None:
+            self._verses_window.reader.restyle()
+        if self._settings_window is not None:
+            self._settings_window.reading_changed()
+
+    def set_listen_speed(self, speed):
+        self.settings.listen_speed = speed
+        self.settings.save()
+        if self._verses_window is not None:
+            self._verses_window.reader.set_listen_speed(speed)
+
+    def listen(self, passage):
+        """Read aloud from this verse on, in the Bible window."""
+        self.open_verses("read", passage)
+        self._verses_window.reader.start_listening()
 
     def set_language(self, code):
         """Change the language of the menus and of every open window."""
@@ -422,6 +476,29 @@ class AppController(QObject):
         if self._due is not None and self._timer.isActive() and time.time() > self._due + 5:
             self._timer.stop()
             self._on_timer()
+        self._check_reminder()
+
+    def _check_reminder(self):
+        """Once a day, at the time chosen or as soon after it as the PC is on."""
+        now = datetime.datetime.now()
+        if not self.settings.reminder or now.strftime("%H:%M") < self.settings.reminder \
+                or self.settings.reminded == now.date().isoformat():
+            return
+        self.settings.reminded = now.date().isoformat()
+        self.settings.save()
+        self._remind()
+
+    def _remind(self):
+        """Today's chapters of the reading plan, or else the verse on the widget."""
+        plan = self.plans.active()
+        day, done = self.plans.today(plan) if plan else (0, True)
+        if not done:
+            names = ", ".join(label(chapter, self.reading_translation()) for chapter in days(plan)[day])
+            self._notify(self.tr("Today's reading") + "\n" + names, lambda: self.open_verses("plan"))
+        elif self.has_passage():
+            current = self.current()
+            text = current[1] if len(current[1]) <= REMINDER_LENGTH else current[1][:REMINDER_LENGTH].rsplit(" ", 1)[0] + "..."
+            self._notify(f"{current[0]}\n{text}", lambda: self.open_verses("read", current))
 
     def _on_timer(self):
         try:
@@ -432,8 +509,12 @@ class AppController(QObject):
     # ----- The verse on the card -----
 
     def show_new_verse(self, manual=False):
+        daily = self.settings.mode == "daily" and not manual
         try:
-            if self.settings.mode == "daily" and not manual:
+            known = self._well_known(daily) if self.settings.verses == "known" else None
+            if known:
+                ref, text, abbr = known
+            elif daily:
                 ref, text, abbr = get_verse_of_the_day(self.translation, with_translation=True, fits=self.card.fits)
             else:
                 ref, text, abbr = get_random_passage(self.translation, with_translation=True, fits=self.card.fits)
@@ -441,6 +522,11 @@ class AppController(QObject):
             self.card.redisplay()  # measuring left trial text on the labels
             raise
         self._display(ref, text, abbr)
+
+    def _well_known(self, daily):
+        abbr = self.translation or any_translation(daily)
+        found = well_known.pick(abbr, self.card.fits, daily) if abbr else None
+        return (*found, abbr) if found else None  # None: any verse, then
 
     def _display(self, ref, text, abbr, record=True):
         """Show a passage. New passages go into history; Back replays history without recording."""
@@ -507,10 +593,41 @@ class AppController(QObject):
         return saved
 
     def _say_favorite(self, added, ref, over):
+        done = self.tr("Added to Favorites") if added else self.tr("Removed from Favorites")
+        self.say(f"{done}\n{ref}", over)
+
+    def say(self, message, over):
         if self._popup is None:
             self._popup = Popup()
-        done = self.tr("Added to Favorites") if added else self.tr("Removed from Favorites")
-        self._popup.say(f"{done}\n{ref}", over)
+        self._popup.say(message, over)
+
+    # ----- The reading plan -----
+
+    def reading_translation(self):
+        """The Bible for the reading plan: the one last chosen in the Read tab, or else the widget's. If
+        that has another with every verse, one in the language of the menus."""
+        own = (abbr for abbr, _, _ in get_available_translations() if abbr.startswith(self.menu_lang + "_"))
+        for abbr in (self.settings.reading_bible, self.translation, "en_kjv" if self.menu_lang == "en" else next(own, None)):
+            found = abbr and self._usable_translation(abbr)
+            if found:
+                return found
+        return "en_kjv"
+
+    def set_reading_bible(self, abbr):
+        self.settings.reading_bible = abbr
+        self.settings.save()
+
+    def mark_read(self, chapters, read=True, over=None):
+        """Tick chapters of the reading plan off, or take the tick away."""
+        plan = self.plans.active()
+        before = self.plans.reached(plan)
+        self.plans.mark(plan, chapters, read)
+        self.plan_changed()
+        if self.plans.reached(plan) > before:
+            self.say(self.tr("Today's reading is done."), over or self._verses_window or self.card)
+
+    def plan_changed(self):
+        self._refresh_verses_window()
 
     def clear_history(self):
         self.history.clear()

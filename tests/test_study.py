@@ -66,6 +66,8 @@ print(f"known verses: {len(BIBLES) * len(PLACES) - len(same_number)} of {len(BIB
       f" {len(BIBLES) * len(PLACES) - len(wrong)} with the verse map")
 
 R.check("Psalm 22 in the Vulgate is Psalm 23", V.to_standard("la_vulgate", 19, 22, 1) == (23, 1))
+R.check("Psalm 133 is not mixed up with 134 in the Vulgate", V.all_from_standard("la_vulgate", 19, 133, 1) == [(132, 1)]
+        and V.to_standard("la_vulgate", 19, 133, 1) == (134, 1), V.all_from_standard("la_vulgate", 19, 133, 1))
 R.check("a verse the KJV lacks", V.to_standard("la_vulgate", 17, 13, 2) is None)
 R.check("from one Bible to another", V.same_verse("ru_synodal", V.book_name("ru_synodal", 19), 22, 1, "en_kjv") ==
         ("Psalms", 23, 1))

@@ -32,6 +32,7 @@ def run():
     import updater
     import bible_loader as bl
     import verses
+    import well_known
     from prayer_window import PrayerWindow
     from version import VERSION
 
@@ -39,6 +40,7 @@ def run():
     paths.DATA_DIR = tmp
     paths.SAFE_DIR = os.path.join(tmp, "safe")  # never your own favorites or notes
     paths.SAFE_NOTES_DIR = os.path.join(tmp, "safe-notes")
+    paths.SAFE_PLANS_DIR = os.path.join(tmp, "safe-plans")
     settings.forget()
     startup.repair = lambda: None
     updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # only the check asked for below goes online
@@ -71,7 +73,7 @@ def run():
         lambda r: r[2][0] == "John 3:16" and len(r[1]) == 36)(verses.find("John 3:16", "en_kjv")))
     check("find by words", lambda: len(verses.search_words("living water", "en_kjv")) > 0)
     check("verses window opens", lambda: (c.open_verses(), c._verses_window.isVisible())[1])
-    for page in ("general", "appearance", "updates", "about"):
+    for page in ("general", "appearance", "text", "updates", "about"):
         check(f"settings open: {page}", lambda p=page: (c.open_settings(p), c._settings_window.isVisible()
                                                         and c._settings_window.page() == p)[1])
 
@@ -90,6 +92,21 @@ def run():
         c.set_note(["43.3.16"], color="blue", note="self-test")
         return os.path.isfile(os.path.join(tmp, "notes.json")) and c.notes.get("43.3.16") == ("blue", "self-test")
     check("a note is saved", notes_kept)
+
+    def plan_kept():
+        c.plans.follow("year")
+        c.mark_read([(1, 1)])
+        c.open_verses("plan")
+        return os.path.isfile(os.path.join(tmp, "plan.json")) and c._verses_window.plan.boxes[0][1].isChecked()
+    check("a reading plan starts, and a chapter read is saved", plan_kept)
+    check("the well-known verses are there", lambda: len(well_known.passages()) > 500)
+
+    def speech_loads():
+        import speech
+        # Whether there are voices is up to Windows; both ways of asking for them have to be here
+        speech.Speech().find_voice("en")
+        return all(speech.QTextToSpeech(name).engine() == name for name in speech.ENGINES)
+    check("reading aloud: Windows' voices can be asked for", speech_loads)
     check("settings are saved", lambda: (c.settings.save(), os.path.isfile(os.path.join(tmp, "settings.json")))[1])
     check("history records verses", lambda: len(c.history.entries) >= 1)
 

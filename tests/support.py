@@ -78,6 +78,7 @@ def isolate_widget():
     paths.DATA_DIR = TMP
     paths.SAFE_DIR = os.path.join(TMP, "safe")
     paths.SAFE_NOTES_DIR = os.path.join(TMP, "safe-notes")
+    paths.SAFE_PLANS_DIR = os.path.join(TMP, "safe-plans")
     import settings
     settings.forget()
     import share_image

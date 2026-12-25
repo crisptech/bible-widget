@@ -1,12 +1,16 @@
 # Bible Widget
 
-A transparent desktop widget that displays Bible verses on your screen, with a whole Bible behind it to read and study. It sits on your desktop, stays out of the way, and gives you a new verse every hour, every 15 minutes or once a day. You can drag it anywhere, give it a painted theme or your own colors, and it'll snap to the nearest screen corner when you let go.
+A transparent desktop widget that displays Bible verses on your screen, with a whole Bible behind it to read and study. It sits on your desktop, stays out of the way, and gives you a new verse every hour, every 15 minutes or once a day. Follow a reading plan, or have a chapter read aloud to you. You can drag it anywhere, give it a painted theme or your own colors, and it'll snap to the nearest screen corner when you let go.
 
 ![The widget on the desktop](screenshots/screenshot.png)
 
 ![The eight themes](screenshots/themes-ss.png)
 
 ![Reading John 3, with highlights, a note and related verses](screenshots/read-ss.png)
+
+| Follow a reading plan | Have a chapter read aloud |
+|---|---|
+| ![Reading plan](screenshots/plan-ss.png) | ![Listen](screenshots/listen-ss.png) |
 
 | Three Bibles side by side | Your notes and highlights |
 |---|---|
@@ -38,23 +42,24 @@ Nothing else is needed: no Python, no setup.
 | | Installer | Portable zip |
 |---|---|---|
 | Program | `%LOCALAPPDATA%\Programs\Bible Widget` | the folder you unzipped |
-| Your settings, favorites, notes, history and logs | `%LOCALAPPDATA%\Bible Widget` | next to `BibleWidget.exe` |
+| Your settings, favorites, notes, reading plans, history and logs | `%LOCALAPPDATA%\Bible Widget` | next to `BibleWidget.exe` |
 | Second copy of your favorites | `%APPDATA%\Bible Widget\Favorites` | `%APPDATA%\Bible Widget\Favorites` |
 | Second copy of your notes | `%APPDATA%\Bible Widget\Notes` | `%APPDATA%\Bible Widget\Notes` |
+| Second copy of your reading plans | `%APPDATA%\Bible Widget\Plans` | `%APPDATA%\Bible Widget\Plans` |
 | Bibles you add | `%LOCALAPPDATA%\Bible Widget\bibles` | `bibles` next to `BibleWidget.exe` |
 
 **Settings → About → Open Settings Folder** opens the right one. Uninstalling asks whether to delete your settings too, and keeps them unless you say yes.
 
 The first time, Windows SmartScreen may say "Windows protected your PC", because the app is not code-signed. Click **More info**, then **Run anyway**. To check a download first, compare it with the `.sha256` file next to it on the release page: `Get-FileHash <file>` in PowerShell shows the same number.
 
-Updates install from inside the app: when a new version is out you get a notification and an **Update to...** item in the tray menu. Your settings, favorites, notes, history and any Bibles you added are kept. If the new version fails to start, the one you had is put back automatically.
+Updates install from inside the app: when a new version is out you get a notification and an **Update to...** item in the tray menu. Your settings, favorites, notes, reading plans, history and any Bibles you added are kept. If the new version fails to start, the one you had is put back automatically.
 
 An update replaces the Bible and prayer files that come with the app, and removes the ones a new version no longer includes. If you edited one of them, your version is kept next to it as `<name>.edited-<date>`. Files you added yourself are never touched, even if a later version ships a file with the same name.
 
 ### Moving your settings
 
 - **Updating from 2.1.0**: nothing to do. The first start brings your settings into one file, `settings.json`, and leaves the old text files as they were.
-- **From the zip to the installer**: your favorites and notes come along by themselves. For the rest, exit the widget, then copy `settings.json` and `history.json` from its folder into `%LOCALAPPDATA%\Bible Widget` (make that folder if it isn't there yet).
+- **From the zip to the installer**: your favorites, notes and reading plans come along by themselves. For the rest, exit the widget, then copy `settings.json` and `history.json` from its folder into `%LOCALAPPDATA%\Bible Widget` (make that folder if it isn't there yet).
 - **From version 2.0.2** (which ran from source): exit the old widget, then copy `colors.txt`, `translation.txt`, `language.txt`, `corner.txt` and `mode.txt` from its folder to where the new version keeps your settings (see the table above), before its first start. Any that are missing are settings you never changed. If you used Run on Startup, turn it on again in Settings.
 
 While an old copy is still running, a new one brings it forward instead of starting a second widget.
@@ -62,11 +67,16 @@ While an old copy is still running, a new one brings it forward instead of start
 ## Features
 
 - **Read the Bible**: double-click the widget to open its verse in the whole chapter. Pick any book and chapter in any of the 36 Bibles, turn pages with the arrows or Ctrl+Left and Ctrl+Right, go from verse to verse with Ctrl+Up and Ctrl+Down, and click a verse (Shift+click for several) to show it on the widget, add it to your favorites, copy it or save it as an image. Read Chapter opens the chapter of any verse in Find, Favorites, Notes and History
+- **Reading plans**: five to choose from: the Bible in a year, the Old and New Testament together in a year, the New Testament in 90 days, the four Gospels in 30 days, or Psalms and Proverbs in a month. The Plan tab shows each day's chapters, 9 to 14 minutes a day on average, and Mark as Read under a chapter ticks it off. Days are counted by what you read, not by the calendar, so a day you miss waits for you. Changing plans keeps your place in the old one, and only Start Over clears it. A second copy is kept in another folder, as for favorites. Chapters open in the Bible you last chose in the Read tab
+- **Listen**: have a chapter read aloud, from the verse you choose or from the top, with each verse marked as it is read. Pause, Stop, and four speeds in Settings. It uses the voices Windows has on your PC, so nothing you listen to is sent anywhere. If Windows has no voice for a Bible's language, the app says so and offers to open Windows' speech settings, where you may be able to add one
+- **Text size and fonts**: nine sizes for the Bible text, with A− and A+, Ctrl+Plus, Ctrl+Minus, Ctrl+0 or Ctrl and the mouse wheel. The widget comes in Small, Normal, Large and Extra Large, and both can use another font. All of it is in Settings → Text
+- **Well-known verses**: let the widget choose from 640 well-known passages instead of the whole Bible (Settings → General → Verses from)
+- **Daily reminder**: a notification at a time you choose, with today's reading if you follow a plan, or else the verse on the widget. Click it to open it. Off unless you turn it on
 - **Highlights and notes**: mark verses in five colors and write a note on any verse, saved as you type. They belong to the verse, not to one Bible: a highlight made in the King James Version is there in Spanish too, even where the two number their verses differently. The Notes tab lists them all. Only you can erase one: a second copy is kept in another folder, as for favorites
 - **Related verses**: choose a verse and see the ones that belong with it, with their text in the Bible you are reading. Click one to go there, and Back to return. More than 300,000 links, from [OpenBible.info](https://www.openbible.info/labs/cross-references/)
 - **Compare translations**: the chosen verse in up to three more Bibles, or Side by Side for the whole chapter in two or three columns, lined up verse by verse
 - **Verse numbers that match**: Bibles do not all count alike (Psalm 23 is Psalm 22 in the Latin and Russian ones). The app knows how each of its Bibles counts, so notes, related verses and comparisons always land on the right verse
-- **One Settings window**: translation, how often the verse changes, menu language, Run on Startup, snapping, colors, updates and stats in one place. Open it from the tray menu or by right-clicking the widget
+- **One Settings window**: translation, how often the verse changes, text size and fonts, the daily reminder, menu language, Run on Startup, snapping, colors, updates and stats in one place. Open it from the tray menu or by right-clicking the widget
 - **Transparent overlay**: blends into your desktop, just shows the verse
 - **Drag anywhere**: click and drag to move it; release and it snaps to the nearest screen corner
 - **Smart corner snap**: the widget smoothly animates to the closest corner (top-left, top-right, bottom-left, or bottom-right) with a 20px margin
@@ -78,7 +88,7 @@ While an old copy is still running, a new one brings it forward instead of start
 - **Reset to defaults**: restore the original dark style with one click
 - **Show Widget button**: if the widget ever goes missing, click the tray icon, or right-click it → "Show Widget", to bring it back
 - **Card shadow**: a soft drop shadow makes it look like a floating card on your desktop
-- **Smart text fit**: the widget is sized for the screen it is on (20% of its width) and the font shrinks to fit long verses. If a passage is still too long, it is shortened by a verse or two; a single very long verse makes the widget taller just for that verse, and on a small screen wider too, so the whole verse always shows
+- **Smart text fit**: the widget is sized for the screen it is on (20% of its width at the Normal size) and the font shrinks to fit long verses. If a passage is still too long, it is shortened by a verse or two; a single very long verse makes the widget taller just for that verse, and on a small screen wider too, so the whole verse always shows
 - **36 Bible translations in 27 languages**: Arabic, Czech, Danish, Dutch, English (×10), Esperanto, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Italian, Japanese, Latin, Persian, Polish, Portuguese, Russian, Spanish, Swahili, Swedish, Tagalog, Tamil, Ukrainian, Vietnamese. Every one is public domain or under CC BY-SA 4.0. Each one's source and copyright status is listed under License
 - **Menu Language picker**: menus and windows in any of 29 languages, independent from your Bible translation. Arabic, Hebrew and Persian menus and windows read from right to left. Language names come from Unicode CLDR, and OK, Cancel, Close and Reset to Defaults from Qt's own translations (in the 20 menu languages Qt covers); the rest of the menu text in languages other than English is machine translated (Settings has a link to suggest a better wording)
 - **Prayers**: right-click the tray icon → Prayers → choose from 6 prayers (The Lord's Prayer, Jonah's Prayer, Mary's Magnificat, Job's Prayer, Acts 4:24-26, Solomon's Prayer) with prev/next navigation, scrollable text, and Amen button (arrow keys switch prayers, Esc closes). It opens on the widget's screen
@@ -91,12 +101,12 @@ While an old copy is still running, a new one brings it forward instead of start
 - **Run on Startup**: turn it on or off in Settings (running from source also offers With console, which shows live stats). If you move or rename the folder, the startup entry is repaired the next time you open the widget. If it still starts another copy (an older version, say), it shows as off, and choosing Off leaves it alone; turning it on makes it start this one.
 - **One copy at a time**: launching it again just brings the running widget forward, even if that is an older version
 - **Error log**: if anything goes wrong it is written to `widget.log`, crashes included: if the widget ever ends without being closed, the next start writes down when it was last seen running, its memory use, where it crashed and Windows' own crash report for it. If it was the PC that restarted or lost power, the log says so instead of blaming the widget. Please attach `widget.log` (and `crash.log` if there is one) when you report a problem
-- **Settings save automatically**: everything is remembered between launches in one file, `settings.json`. Windows open again where you left them. If that file, your favorites, your notes or your history is ever damaged, the app keeps a copy of it aside and still starts
+- **Settings save automatically**: everything is remembered between launches in one file, `settings.json`. Windows open again where you left them. If that file, your favorites, your notes, your reading plans or your history is ever damaged, the app keeps a copy of it aside and still starts
 - **Find a verse**: type a reference (John 3:16, Jn 3:16-18, Juan 3:16, 1 Cor 13, Jude 3) to see its whole chapter with your verse highlighted, or a few words to search the whole Bible, then show any result on the widget. With a chapter number, book names work in any of the Bibles' languages, and numbered books can be typed with a number whatever way the Bible writes them (1 Jana for I Jana, 1 Ιωάννου for Α' Ιωάννου). Names work with or without the words in front of them (К Римлянам, Księga Rodzaju) and in older forms (Første Kongebog, コリント前書), and English short forms (Dan 7:13, Ro 1:1) work in every Bible. A word on its own counts as a book name only in the translation's language or in English, otherwise it is searched for, and so is a book name that is mostly another word in its own Bible (the Hebrew יהודה is Judah as well as Jude). Numbers typed with a Japanese or Chinese keyboard (ヨハネ３：１６) work too. Searches find words typed the way keyboards type them: Vietnamese without accents, Japanese with modern kanji (国 finds 國), Persian without the zero-width non-joiner, Hindi with or without the zero-width joiner, any kind of apostrophe (l'Éternel finds l’Éternel), and Arabic and Persian yeh and kaf as the same letters. Open it from the tray menu (Bible...) or the widget's right-click menu
 - **Favorites and History**: save verses you love, and look back at every verse the widget has shown (the last 100). A pop-up confirms every verse you add or remove, and for one that is already a favorite the button says Remove from Favorites. Only you can erase a favorite: a second copy is kept in another folder, and puts them back if the file or the widget's whole folder is lost. A new version unzipped somewhere else starts with them too. Every list can show, copy or save the selected verse as an image, from its buttons or a right-click menu. Keys: Enter shows the verse, Ctrl+C copies it, Delete removes a favorite, Ctrl+F jumps to Find, Esc closes. Clear History asks first
 - **Back**: right-click the widget and choose Back to bring back the verse that just changed
 - **Save as Image**: turns the current verse into a card image, saved to `Pictures\Bible Widget` and copied to your clipboard, ready to paste anywhere (click the notification to open it). Every image gets its own one-of-a-kind background (starry night, aurora, sunrise, ocean, heavenly light, nebula or bokeh, each with random colors and shapes), and the verse is always kept readable. With a painted theme, the image is painted in that theme
-- **Right-click the widget** for quick actions: Back, Next Verse, Read Chapter, Add to Favorites, Copy Verse, Save as Image, Find a Verse..., Favorites & History..., Settings...
+- **Right-click the widget** for quick actions: Back, Next Verse, Add to Favorites, Copy Verse, Save as Image, Read Chapter, Listen, Find a Verse..., Favorites & History..., Settings...
 - **Sharp tray icon**: the cross stays crisp at every display scale and stays visible on light taskbars (it follows the taskbar's own light or dark setting)
 - **Updates from inside the app**: choose Check for Updates in the tray menu, or let it check automatically (shortly after it starts, then once a day). In the downloaded app, one click installs the new version and restarts the widget; running from source opens the download page instead
 - **Works offline**: all Bible data is included. The only time it goes online is a quick update check on GitHub (shortly after it starts, then once a day) and downloading an update you accept. The check sends no personal data and can be turned off in Settings → Updates
@@ -120,7 +130,7 @@ While an old copy is still running, a new one brings it forward instead of start
 
 To build the standalone version yourself: use Python 3.9 to 3.13 from python.org (PyInstaller 6.11 does not support 3.14 yet, and `build.py` copies the license file the python.org installer adds), run `pip install -r requirements-dev.txt`, then `python build.py`. The result is in `dist\`. With [Inno Setup](https://jrsoftware.org/isinfo.php) 6 or 7 installed, it also makes the installer (`--no-installer` skips it). The build stops if a Bible's license is not recorded, or if LICENSE names another Python or PySide6 version than the one building it.
 
-To run the tests: `python tests/run_tests.py` (about a minute; add a word such as `widget` to run only the matching files). They run offscreen with their files in a temp folder, so your settings, favorites, notes, history and Pictures folder are never touched. `python tests/e2e/update_e2e.py` tests updating with real builds (about 4 minutes).
+To run the tests: `python tests/run_tests.py` (about a minute; add a word such as `widget` to run only the matching files). GitHub runs them on every pull request, with Python 3.9, 3.13 and 3.14. They run offscreen with their files in a temp folder, so your settings, favorites, notes, reading plans, history and Pictures folder are never touched. `python tests/e2e/update_e2e.py` tests updating with real builds (about 4 minutes).
 
 ### Stopping the widget
 
@@ -146,6 +156,9 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `verses.py` / `verses_window.py` | Find a verse, Favorites and History, and the Bible window |
 | `reader_view.py` / `study_panel.py` | The Read tab, and the panel beside it: related verses, compare, note |
 | `notes.py` | Notes and highlights |
+| `plans.py` / `plan_view.py` | Reading plans, and the Plan tab |
+| `speech.py` | Listen: reading aloud with Windows' voices |
+| `well_known.py` | The well-known verses the widget can keep to |
 | `versification.py` / `crossrefs.py` | The same verse in Bibles that count differently; related verses |
 | `app_style.py` | How the app's windows look, light and dark |
 | `popup.py` | The short message when a favorite is added or removed |
@@ -161,12 +174,12 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `themes.py` | The themes: which picture is painted, and how it is kept readable |
 | `colors.py` | The widget's colors, and the contrast check |
 | `bibles/` | All 36 Bible JSON files, plus index.json (names, license, year and source of each) and book_names.json |
-| `study/` | How each Bible numbers its verses, and the related verses. Made by the scripts in `tools/` |
+| `study/` | How each Bible numbers its verses, the related verses and the length of each chapter, made by the scripts in `tools/`, and the list of well-known passages |
 | `screenshots/` | The pictures in this README (also in the download) |
 | `prayers/` | 6 prayers in all 36 translations (prayers.json) |
 | `licenses/` | License texts of the software the download is built with (Qt, PySide6, and the third-party code inside Qt; Python's is added by `build.py`) and of the CLDR language names |
 | `settings.json` | All your settings |
-| `favorites.json` / `notes.json` / `history.json` | Your saved verses, your notes and highlights, and recent verses |
+| `favorites.json` / `notes.json` / `plan.json` / `history.json` | Your saved verses, your notes and highlights, how far you are in your reading plans, and recent verses |
 | `widget.log` / `update.log` | Error and status log / log of installed updates |
 | `crash.log` | Where a fatal error inside the app is written as it happens (copied into `widget.log` at the next start, then emptied) |
 | `widget.pid` | The running widget's process number, and when it was last seen running (every 10 minutes) |
@@ -177,7 +190,7 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 
 ## How It Works
 
-The widget loads only the translation it needs, keeping a few recent ones cached, so memory use stays low even with all 36 installed. Each time a new verse is requested, it picks a random book, chapter, and starting verse, then grabs 1-5 consecutive verses. The font shrinks to keep the widget at a fixed size: long passages get smaller text and short ones larger text. If a passage still does not fit, its last verses are dropped, and a single very long verse makes the widget slightly taller for that verse only.
+The widget loads only the translation it needs, keeping a few recent ones cached, so memory use stays low even with all 36 installed. Each time a new verse is requested, it picks a random book, chapter, and starting verse, then grabs 1-5 consecutive verses. With Well-known passages chosen, it goes through that list in a random order instead, and none comes twice before all have come. The font shrinks to keep the widget at a fixed size: long passages get smaller text and short ones larger text. If a passage still does not fit, its last verses are dropped, and a single very long verse makes the widget slightly taller for that verse only.
 
 When you drag the widget and release, it calculates which of the four screen corners is closest and animates to that corner with a 200ms ease-out animation. The corner choice is saved so the widget reopens in the same spot every time. If you have multiple monitors, the specific monitor is also saved: if you disconnect that monitor, the widget falls back to your primary monitor.
 

@@ -10,6 +10,7 @@ from PySide6.QtGui import QFont, QPainter, QColor, QShortcut, QKeySequence
 from PySide6.QtCore import Qt
 import settings
 import themes
+from app_style import card_font
 from colors import rgba, separator_style, paint_card
 from paths import app_path, read_json
 from bible_loader import clean_text, localize_reference
@@ -86,19 +87,11 @@ class PrayerWindow(QWidget):
         layout.setSpacing(0)
 
         self.ref_label = QLabel()
-        ref_font = QFont("Segoe UI", 9)
-        ref_font.setWeight(QFont.DemiBold)
-        ref_font.setCapitalization(QFont.AllUppercase)
-        ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
-        self.ref_label.setFont(ref_font)
         self.ref_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.ref_label)
         layout.addSpacing(6)
 
         self.title_label = QLabel()
-        title_font = QFont("Segoe UI", 17)
-        title_font.setWeight(QFont.DemiBold)
-        self.title_label.setFont(title_font)
         self.title_label.setAlignment(Qt.AlignCenter)
         self.title_label.setWordWrap(True)
         layout.addWidget(self.title_label)
@@ -120,7 +113,6 @@ class PrayerWindow(QWidget):
         self.scroll_area.setFocusPolicy(Qt.NoFocus)
 
         self.text_label = QLabel()
-        self.text_label.setFont(QFont("Segoe UI", 13))
         self.text_label.setTextFormat(Qt.RichText)
         self.text_label.setWordWrap(True)
         self.text_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -155,6 +147,25 @@ class PrayerWindow(QWidget):
         for button in (self.prev_button, self.amen_button, self.next_button):
             button.setCursor(Qt.PointingHandCursor)
             button.setFocusPolicy(Qt.NoFocus)
+
+        self._set_fonts()
+
+    def _set_fonts(self):
+        """The widget's font, and text in proportion to the widget."""
+        chosen = settings.current()
+        self._times = settings.CARD_SIZES[chosen.card_size]
+        ref_font = card_font(chosen.card_font, 9)
+        ref_font.setWeight(QFont.DemiBold)
+        ref_font.setCapitalization(QFont.AllUppercase)
+        self.ref_label.setFont(ref_font)  # its letter spacing comes with the text
+        title_font = card_font(chosen.card_font, round(17 * self._times))
+        title_font.setWeight(QFont.DemiBold)
+        self.title_label.setFont(title_font)
+        self.text_label.setFont(card_font(chosen.card_font, round(13 * self._times)))
+
+    def apply_size_and_font(self):
+        self._set_fonts()
+        self._load_current_prayer()
 
     def _apply_colors(self):
         self._colors = themes.card_colors(settings.current())
@@ -257,7 +268,7 @@ class PrayerWindow(QWidget):
         """Fixed width; height follows the text up to 70% of the screen, after which it scrolls."""
         screen = screen or self.screen() or QApplication.primaryScreen()
         avail = screen.availableGeometry()
-        width = int(min(600, max(440, avail.width() * 0.27)))
+        width = min(int(min(600, max(440, avail.width() * 0.27)) * self._times), avail.width())
         layout = self.layout()
         m = layout.contentsMargins()
         inner = width - m.left() - m.right()

@@ -11,6 +11,8 @@ from PySide6.QtWidgets import QWidget, QApplication, QVBoxLayout, QLabel, QFrame
 from PySide6.QtGui import QFont, QPainter, QGuiApplication
 from PySide6.QtCore import Qt, QTimer, QPoint, QRectF, QPropertyAnimation, QVariantAnimation, QEasingCurve, Signal
 import crash_log
+from app_style import card_font
+from settings import CARD_SIZES
 from verses import is_rtl
 import themes
 from colors import muted_color, paint_card, rgba, separator_style
@@ -164,6 +166,11 @@ class VerseCard(QWidget):
         self._apply_label_styles()
         self.update()
 
+    def apply_size_and_font(self):
+        self._setup_fonts()
+        self.redisplay()
+        self.place()
+
     def _apply_label_styles(self):
         text = self._colors["text"]
         self.ref_label.setStyleSheet(f"color: {rgba(muted_color(text))};")
@@ -195,11 +202,11 @@ class VerseCard(QWidget):
     # ----- UI -----
 
     def _setup_fonts(self):
-        self.verse_font = QFont("Segoe UI", 26)
+        self.verse_font = card_font(self._settings.card_font, 26)
         self.verse_font.setWeight(QFont.Medium)
         # On the font rather than in the stylesheet so text measurement includes it
         self.verse_font.setLetterSpacing(QFont.AbsoluteSpacing, 0.5)
-        self.ref_font = QFont("Segoe UI", 9)
+        self.ref_font = card_font(self._settings.card_font, 9)
         self.ref_font.setWeight(QFont.DemiBold)
         self.ref_font.setCapitalization(QFont.AllUppercase)
         self.ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
@@ -350,11 +357,11 @@ class VerseCard(QWidget):
         self._snap_anim.setEndValue(target)
         self._snap_anim.start()
 
-    @staticmethod
-    def _size_for(screen):
-        """The card's normal size: 20% x 30% of its screen."""
-        geo = screen.geometry()
-        return int(geo.width() * 0.2), int(geo.height() * 0.3)
+    def _size_for(self, screen):
+        """The card's size before a long verse makes it taller: 20% x 30% of its screen, times the
+        size chosen in Settings."""
+        geo, times = screen.geometry(), CARD_SIZES[self._settings.card_size]
+        return int(geo.width() * 0.2 * times), int(geo.height() * 0.3 * times)
 
     def _set_passage(self, ref, text):
         """Show a passage. The verse label holds rich text for the line spacing,
@@ -386,11 +393,11 @@ class VerseCard(QWidget):
         if screen is None:
             return True
 
-        # 20% x 30% of the screen the card is on (it may have moved to another, or changed)
+        # For the screen the card is on (it may have moved to another, or changed)
         geo = screen.geometry()
         self._base_size = base_w, base_h = self._size_for(screen)
         screen_height = geo.height()
-        base_size = max(14, min(60, screen_height // 30))
+        base_size = max(14, min(60, screen_height // 30)) * CARD_SIZES[self._settings.card_size]
         total_len = len(self._verse_text) + len(self.ref_label.text())
         if total_len > 500:
             size = int(base_size * 0.55)
@@ -399,7 +406,7 @@ class VerseCard(QWidget):
         elif total_len > 200:
             size = int(base_size * 0.85)
         elif total_len > 100:
-            size = int(base_size * 1.0)
+            size = int(base_size)
         else:
             size = int(base_size * 1.15)
         size = max(MIN_VERSE_PT, min(72, size))

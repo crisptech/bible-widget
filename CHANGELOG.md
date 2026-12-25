@@ -1,5 +1,28 @@
 # Changelog
 
+## v3.1.0 (2026-12-25)
+
+### Added
+- **Reading plans**: the Bible in a year, the Old and New Testament together in a year, the New Testament in 90 days, the four Gospels in 30 days, or Psalms and Proverbs in a month. The new Plan tab shows each day's chapters, and Mark as Read under a chapter ticks it off. Days are counted by what you read, not by the calendar, so a day you miss waits for you. As with favorites, a second copy is kept, in `%APPDATA%\Bible Widget\Plans`.
+- **Listen**: a chapter read aloud with the voices Windows has, each verse marked as it is read, with Pause, Stop and four speeds. In the Read tab and in the widget's right-click menu. If Windows has no voice for a Bible's language, the app says so.
+- **Text size and fonts**: nine sizes for the Bible text (A− and A+, Ctrl+Plus, Ctrl+Minus, Ctrl+0, or Ctrl and the mouse wheel), four sizes for the widget, and a choice of fonts for both, in Settings → Text.
+- **Well-known verses**: the widget can keep to 640 well-known passages instead of the whole Bible (Settings → General → Verses from).
+- **Daily reminder**: a notification at the time you choose, with today's reading or the verse on the widget. Off unless you turn it on.
+
+### Fixed
+- The buttons in the Bible window no longer cover each other in Greek, Hungarian, Russian, Tamil and other languages with long words, or in a narrow window. They go to a second row instead.
+- Psalms 133 and 134 are no longer mixed up in the Latin, Russian and Wycliffe Bibles.
+
+### Proof
+- **Reading plans**: each of the five covers every one of its chapters exactly once, in all 36 Bibles, with 9 to 14 minutes of reading a day on average.
+- **Your place in a plan** came back after a damaged file, a deleted folder and a move to another folder, tested on the real download.
+- **Well-known verses**: all 640 passages are there in all 36 Bibles.
+- **Nothing changed unless you change it**: the widget is drawn exactly as in 3.0.0, pixel for pixel, on three screen sizes, and all 366 days of a year have the same verse of the day, checked in four Bibles.
+- **Speed and memory**, measured side by side with 3.0.0: the widget starts in 0.35 s (3.0.0: 0.36 s) and uses 40.6 MB of its own memory (3.0.0: 40.1 MB), with no measurable processor time while it sits there. The next chapter still takes 5 ms.
+- **Size**: the download is 72.4 MB (was 71.7 MB) and the installer 54.2 MB (was 53.8 MB). Most of that is what reading aloud needs.
+- **Updating** works from 2.1.0, 2.2.0, 2.3.0, 2.3.1, 2.4.0 and 3.0.0 with your files unchanged, and all 15 update scenarios pass.
+- 1,205 checks in the test suite pass (1,077 in the last version), 0 fail.
+
 ## v3.0.0 (2026-12-24)
 
 ### Added

@@ -12,6 +12,7 @@ import crossrefs
 import verses
 import versification
 from app_style import Combo
+from settings import READING_SIZE
 
 LONGEST = 220  # characters shown of a related passage
 NOTE_SAVE_MS = 700  # after the last key
@@ -55,7 +56,6 @@ class StudyPanel(QWidget):
         self.related.setOpenLinks(False)
         self.related.anchorClicked.connect(self._on_link)
         self.related.document().setDocumentMargin(12)
-        self.related.setStyleSheet("font-size: 10pt;")
         related = self._page(self.back_button, self.related)
 
         self.pickers, self.texts = [], []
@@ -78,7 +78,6 @@ class StudyPanel(QWidget):
             text.setTextInteractionFlags(Qt.TextSelectableByMouse)
             text.setTextFormat(Qt.PlainText)
             text.setContentsMargins(2, 2, 2, 12)
-            text.setStyleSheet("font: 11pt 'Sitka', 'Georgia', 'Segoe UI';")
             column.addWidget(picker)
             column.addWidget(text)
             self.pickers.append(picker)
@@ -109,7 +108,18 @@ class StudyPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.tabs)
+        self.restyle()
         self.show_place(None)
+
+    def restyle(self):
+        """Text in proportion to that of the chapter; the Bibles compared, in its font."""
+        settings = self._controller.settings
+        times = min(settings.reading_size / READING_SIZE, 1.6)  # the panel is narrow
+        chosen = f"'{settings.reading_font}', " if settings.reading_font else ""
+        self.related.setStyleSheet(f"font-size: {round(10 * times)}pt;")
+        self.note.setStyleSheet(f"font-size: {round(10 * times)}pt;")
+        for text in self.texts:
+            text.setStyleSheet(f"font: {round(11 * times)}pt {chosen}'Sitka', 'Georgia', 'Segoe UI';")
 
     @staticmethod
     def _page(*widgets):

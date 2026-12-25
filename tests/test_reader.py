@@ -132,13 +132,13 @@ rows = [(vw.notes_tree.topLevelItem(i).text(0), vw.notes_tree.topLevelItem(i).te
 R.check("lists them in Bible order", [x[0] for x in rows] == ["John 3:5", "John 3:7", "John 3:8", "John 3:9"], rows)
 R.check("a note shows its words, a highlight the verse", rows[1][1].startswith("Born again") and rows[0][1].startswith("Jesus answered"), rows[:2])
 asked = []
-vw._confirm = lambda *a: asked.append(a) or False
+vw.confirm = lambda *a: asked.append(a) or False
 vw._remove_note(vw.notes_tree.topLevelItem(1))
 R.check("a note is asked about before it goes", len(asked) == 1 and w.notes.get(key("John", 3, 7))[1], asked)
-vw._confirm = lambda *a: True
+vw.confirm = lambda *a: True
 vw._remove_note(vw.notes_tree.topLevelItem(1))
 R.check("and goes on a yes", w.notes.get(key("John", 3, 7)) == ("", "") and vw.notes_tree.topLevelItemCount() == 3)
-asked.clear(); vw._confirm = lambda *a: asked.append(a) or False
+asked.clear(); vw.confirm = lambda *a: asked.append(a) or False
 vw._remove_note(vw.notes_tree.topLevelItem(0))
 R.check("a highlight alone goes at once", not asked and vw.notes_tree.topLevelItemCount() == 2)
 vw._read(vw.notes_tree.topLevelItem(0))

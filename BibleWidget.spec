@@ -25,6 +25,7 @@ UNUSED_BINARIES = ("opengl32sw", "qtvirtualkeyboard", "qt6virtualkeyboard", "qt6
                    "qdirect2d", "qminimal", "qtuiotouchplugin", "qt6svg", "qsvg", "qjpeg", "qwebp",
                    "qtiff", "qgif", "qico", "qicns", "qtga", "qwbmp",
                    # TLS through Windows' own schannel only; the app never asks for network status
+                   "qtexttospeech_mock",  # a silent voice for tests
                    "qcertonlybackend", "qnetworklistmanager",
                    # Windows 10 and 11 have the C runtime built in. PyInstaller adds a copy only when
                    # some program on PATH happens to carry one, so builds would differ between shells
@@ -33,7 +34,8 @@ UNUSED_BINARIES = ("opengl32sw", "qtvirtualkeyboard", "qt6virtualkeyboard", "qt6
 a = Analysis(
     ["widget_window.py"],
     pathex=["."],
-    hiddenimports=["selftest", "share_image", "backgrounds", "settings_window", "update_window", "verses_window"],
+    hiddenimports=["selftest", "share_image", "backgrounds", "settings_window", "update_window", "verses_window",
+                   "speech"],
     excludes=EXCLUDES,
     noarchive=False,
 )

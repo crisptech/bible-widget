@@ -154,8 +154,8 @@ R.check("the download ships no junk from the data folders", not any(
     j in s for s in shipped for j in ("Thumbs", "Desktop", "notes.txt", "edited", "old")), [s for s in shipped if not s.endswith((".json", ".png"))])
 R.check("...but every Bible, the study files, the prayers and the README's screenshots",
         sum(s.startswith("bibles/") for s in shipped) == 38 and "prayers/prayers.json" in shipped
-        and {"study/verse_map.json", "study/cross_references.txt"} <= set(shipped)
-        and sum(s.startswith("screenshots/") for s in shipped) == 10, len(shipped))
+        and {"study/verse_map.json", "study/cross_references.txt", "study/well_known.txt", "study/chapter_lengths.txt"} <= set(shipped)
+        and sum(s.startswith("screenshots/") for s in shipped) == 12, len(shipped))
 R.check("no translation that was taken out is shipped",
         not {"pt_nvi", "pt_acf", "pt_aa", "zh_ncv", "fi_pr", "fr_apee", "de_schlachter", "ko_ko",
              "zh_cuv", "ro_cornilescu"} & {a for a, _, _ in translations})

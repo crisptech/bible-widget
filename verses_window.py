@@ -13,8 +13,10 @@ from PySide6.QtGui import (
     QShortcut, QTextDocument, QTextOption
 )
 import app_style
+import plans
 import verses
-from app_style import Combo
+from app_style import Bar, Combo
+from plan_view import PlanView
 from bible_loader import get_available_translations, get_books, get_short_name, REPLACED
 from notes import COLORS, find_verse
 from reader_view import ReaderView
@@ -94,7 +96,7 @@ EMPTY = {
 
 
 class VersesWindow(QWidget):
-    TABS = ("read", "find", "favorites", "notes", "history")
+    TABS = ("read", "plan", "find", "favorites", "notes", "history")
 
     def __init__(self, controller):
         """`controller` is the AppController: it shows passages and owns the favorites/history lists."""
@@ -104,7 +106,7 @@ class VersesWindow(QWidget):
         self._tr = tr
         self._favorite_buttons = []  # (list, button): each says what it does with the selected verse
         self.setWindowTitle(f"Bible Widget - {tr('Bible')}")
-        self.setMinimumSize(640, 460)
+        self.setMinimumHeight(460)  # the width follows from what is in it, which differs by language
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 8, 16, 16)
@@ -113,6 +115,8 @@ class VersesWindow(QWidget):
         self.reader = ReaderView(controller)
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._recolor)
         self.tabs.addTab(self.reader, tr("Read"))
+        self.plan = PlanView(controller, self)
+        self.tabs.addTab(self.plan, tr("Plan"))
         self.tabs.addTab(self._build_find(), tr("Find"))
         self.tabs.addTab(self._build_list("favorites"), tr("Favorites"))
         self.tabs.addTab(self._build_list("notes"), tr("Notes"))
@@ -125,6 +129,8 @@ class VersesWindow(QWidget):
         self.reader.panel.save_note()
         if self.TABS[index] == "read":
             self._open_reader()
+        elif self.TABS[index] == "plan":
+            self.plan.show_today()
         self.refresh()
 
     # ----- Building the tabs -----
@@ -247,7 +253,7 @@ class VersesWindow(QWidget):
         v.addWidget(self.find_status)
         self.find_tree = self._tree("find")
         v.addWidget(self.find_tree, 1)
-        v.addLayout(self._buttons(self.find_tree, "find"))
+        v.addWidget(self._buttons(self.find_tree, "find"))
         return page
 
     def _build_list(self, kind):
@@ -259,33 +265,29 @@ class VersesWindow(QWidget):
         v.addWidget(tree, 1)
         if kind == "favorites":
             self.favorites_tree = tree
-            v.addLayout(self._buttons(tree, kind))
+            v.addWidget(self._buttons(tree, kind))
         elif kind == "notes":
             self.notes_tree = tree
             tree.setHeaderLabels([self._tr("Reference"), self._tr("Note"), self._tr("Translation")])
-            v.addLayout(self._buttons(tree, kind))
+            v.addWidget(self._buttons(tree, kind))
         else:
             self.history_tree = tree
             # Clear History sits apart on the left, away from the everyday buttons
-            v.addLayout(self._buttons(tree, kind, left=[("Clear History", self._clear_history)]))
+            v.addWidget(self._buttons(tree, kind, left=[("Clear History", self._clear_history)]))
         return page
 
     def _buttons(self, tree, kind, left=()):
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        for label, slot in left:
-            row.addWidget(self._button(label, slot))
-        row.addStretch(1)
+        buttons = []
         for label, slot in self._actions(tree, kind):
             button = self._button(label, slot)
-            row.addWidget(button)
+            buttons.append(button)
             if label == "Add to Favorites":  # nothing is selected yet
                 button.setText(self._tr("Remove from Favorites"))
                 width = button.sizeHint().width()
                 button.setText(self._tr(label))
                 button.setMinimumWidth(max(width, button.sizeHint().width()))  # it changes, the row stays put
                 self._favorite_buttons.append((tree, button))
-        return row
+        return Bar([self._button(label, slot) for label, slot in left], buttons)
 
     def _button(self, label, slot):
         b = QPushButton(self._tr(label))
@@ -315,6 +317,16 @@ class VersesWindow(QWidget):
         if reader.book is None:  # no verse on show, or one from a Bible taken out since
             abbr = self.translation.currentData()
             reader.go(abbr, get_books(abbr)[0], None)
+
+    def read_chapter(self, chapter):
+        """Open a (book, chapter) of a reading plan, in the Bible being read."""
+        abbr = self._controller.reading_translation()
+        found = plans.place(chapter, abbr)
+        if found is None:  # not in this Bible
+            abbr, found = "en_kjv", plans.place(chapter, "en_kjv")
+        name, number, verse = found
+        self.reader.go(abbr, name, number, *((verse, verse) if verse > plans.TITLE_VERSES else ()))
+        self.show_tab("read")
 
     def _read(self, item):
         if item is not None:
@@ -384,9 +396,9 @@ class VersesWindow(QWidget):
             self._controller.copy_verse(item.data(0, ROLE))
 
     def _confirm_clear(self):
-        return self._confirm("Remove every verse from History? This can't be undone.", "Clear History")
+        return self.confirm("Remove every verse from History? This can't be undone.", "Clear History")
 
-    def _confirm(self, question, button):
+    def confirm(self, question, button):
         """Ask before something is erased for good; Cancel is the default answer."""
         box = QMessageBox(QMessageBox.Question, self.windowTitle(), self._tr(question), parent=self)
         clear = box.addButton(self._tr(button), QMessageBox.DestructiveRole)
@@ -407,7 +419,7 @@ class VersesWindow(QWidget):
         if item is None:
             return
         key = item.data(0, KEY_ROLE)
-        if self._controller.notes.get(key)[1] and not self._confirm(
+        if self._controller.notes.get(key)[1] and not self.confirm(
                 "Remove this note? This can't be undone.", "Remove Note"):
             return
         self._controller.set_note([key], color="", note="")
@@ -452,6 +464,7 @@ class VersesWindow(QWidget):
         self.refresh()
 
     def closeEvent(self, event):
+        self.reader.stop_listening()
         self.reader.panel.save_note()
         super().closeEvent(event)
 
@@ -461,6 +474,8 @@ class VersesWindow(QWidget):
         self._fill(self.history_tree, entries(self._controller.history))
         if self.TABS[self.tabs.currentIndex()] == "notes":  # the verses' text has to be looked up
             self._fill_notes()
+        elif self.TABS[self.tabs.currentIndex()] == "plan":
+            self.plan.refresh()
         self._update_favorite_buttons()
         self.reader.refresh()
 

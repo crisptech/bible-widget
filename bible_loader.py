@@ -689,6 +689,15 @@ def _passage_that_fits(book, chapter_num, chapter, start_idx, end_idx, verse_num
     return build(best)
 
 
+def any_translation(daily=False):
+    """A Bible for when each verse comes from a different one; `daily`: the one of today, which the
+    verse of the day also comes from."""
+    _discover()
+    order = list(_ABBREVIATIONS)
+    (random.Random(datetime.date.today().isoformat()) if daily else random).shuffle(order)
+    return _first_loadable(order)
+
+
 def _first_loadable(candidates):
     """The first translation in `candidates` that loads (a broken file is skipped)."""
     for abbr in candidates:

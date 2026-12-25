@@ -167,7 +167,7 @@ qt.processEvents()
 menu = w._context_menu
 labels = [a.text().replace("&&", "&") for a in menu.actions() if not a.isSeparator()]
 R.check("right-click menu items", labels == ["Back", "Next Verse", "Add to Favorites", "Copy Verse", "Save as Image",
-                                             "Read Chapter", "Find a Verse...", "Favorites & History...", "Settings..."], labels)
+                                             "Read Chapter", "Listen", "Find a Verse...", "Favorites & History...", "Settings..."], labels)
 R.check("Back disabled with an empty history", not menu.actions()[0].isEnabled())
 menu.close()
 # The verse changes while the menu is open (the timer): Copy Verse still copies the one it was opened on
@@ -181,7 +181,7 @@ w._context_menu.close()
 R.check("right-click Copy Verse copies the verse the menu was opened on",
         QApplication.clipboard().text() == "Jesus wept.\nJohn 11:35 (KJV)", repr(QApplication.clipboard().text()))
 labels = [a.text() for a in w._menu.actions() if not a.isSeparator()]
-R.check("tray menu items", labels == ["Next Verse", "Copy Verse", "Bible...", "Prayers", "Show Widget", "Settings...",
+R.check("tray menu items", labels == ["Next Verse", "Copy Verse", "Bible...", "Reading Plan...", "Prayers", "Show Widget", "Settings...",
                                       "Check for Updates", "Exit"], labels)
 
 # ----- Notifications run their own action only -----
@@ -637,7 +637,7 @@ R.check("opening the same prayer twice shows one window",
         sum(p._prayer_id == "magnificat" for p in w._prayer_windows) == 1, len(w._prayer_windows))
 w.set_language("de"); qt.processEvents()
 R.check("a new menu language: Settings is shown in it", w._settings_window is not None
-        and w._settings_window.nav.item(3).text() == get_string("About", "de"), w._settings_window)
+        and w._settings_window.nav.item(4).text() == get_string("About", "de"), w._settings_window)
 R.check("...and the open prayer", [p._lang for p in w._prayer_windows] == ["de"]
         and w._prayer_windows[0].amen_button.text() == get_string("Amen", "de"),
         [(p._lang, p.amen_button.text()) for p in w._prayer_windows])

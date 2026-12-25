@@ -7,9 +7,9 @@ import html
 import re
 import time
 import logging
-from PySide6.QtWidgets import QWidget, QApplication, QVBoxLayout, QLabel, QFrame, QLayout
+from PySide6.QtWidgets import QWidget, QApplication, QVBoxLayout, QLabel, QFrame, QGraphicsOpacityEffect, QLayout
 from PySide6.QtGui import QFont, QPainter, QGuiApplication
-from PySide6.QtCore import Qt, QTimer, QPoint, QRectF, QPropertyAnimation, QEasingCurve, Signal
+from PySide6.QtCore import Qt, QTimer, QPoint, QRectF, QPropertyAnimation, QVariantAnimation, QEasingCurve, Signal
 import crash_log
 from verses import is_rtl
 import themes
@@ -18,6 +18,7 @@ from colors import muted_color, paint_card, rgba, separator_style
 MIN_VERSE_PT = 10
 REF_GAP, VERSE_GAP = 12, 16  # space above and below the separator
 VERSE_LINE_HEIGHT = 120  # percent
+FADE_MS = 350  # how long a new verse takes to come up
 
 log = logging.getLogger("bible_widget")
 
@@ -50,6 +51,7 @@ if sys.platform == "win32":
 
 class VerseCard(QWidget):
     menu_requested = Signal(QPoint)  # right-clicked, at this place on the screen
+    double_clicked = Signal()
     screens_changed = Signal()       # a screen was added, removed or changed
     system_changed = Signal()        # Windows' own settings changed (a light or dark taskbar, say)
 
@@ -81,6 +83,7 @@ class VerseCard(QWidget):
         self._resizing = False
         self._base_size = (384, 324)  # replaced with 20% x 30% of the screen below
         self._snap_anim = None
+        self._fade = None
 
         self._colors = themes.card_colors(settings)
         self._picture = None  # a painted theme's picture, and what it was painted for
@@ -238,9 +241,35 @@ class VerseCard(QWidget):
 
     def show_passage(self, ref, text):
         """Show a passage as large as fits; a very long one makes the card taller."""
+        new = self.passage is not None and self.passage != (ref, text)
         self.passage = (ref, text)
         self._set_passage(ref, text)
         self._fit_text_size()
+        if new and self.isVisible():
+            self._fade_in()
+
+    def _fade_in(self):
+        """Let a new verse come up softly. Nothing runs, and nothing is drawn differently, afterwards."""
+        if self._fade is None:
+            self._fade = QVariantAnimation(self)
+            self._fade.setDuration(FADE_MS)
+            self._fade.setStartValue(0.0)
+            self._fade.setEndValue(1.0)
+            self._fade.valueChanged.connect(self._set_text_opacity)
+        self._fade.stop()
+        self._set_text_opacity(0.0)
+        self._fade.start()
+
+    def _set_text_opacity(self, value):
+        for label in (self.ref_label, self.verse_label):
+            effect = label.graphicsEffect()
+            if value >= 1.0:
+                label.setGraphicsEffect(None)
+            else:
+                if effect is None:
+                    effect = QGraphicsOpacityEffect(label)
+                    label.setGraphicsEffect(effect)
+                effect.setOpacity(value)
 
     def redisplay(self):
         """Put the card's own passage back, after fits() measured others on it."""
@@ -469,6 +498,10 @@ class VerseCard(QWidget):
             self._dragging = True
             if self._snap_anim is not None:
                 self._snap_anim.stop()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.double_clicked.emit()
 
     def mouseMoveEvent(self, event):
         if self._drag_pos is not None:

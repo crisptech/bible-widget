@@ -27,6 +27,7 @@ Desktop.ini
 
 # Saved verses and update state
 favorites.json
+notes.json
 history.json
 updates.txt
 .update-backup*/

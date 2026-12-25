@@ -25,6 +25,16 @@ def _is_position(value):
                              and all(type(n) is int and abs(n) < 10 ** 6 for n in value))
 
 
+def _is_places(value):
+    return isinstance(value, dict) and all(
+        isinstance(k, str) and isinstance(v, list) and len(v) == 4 and all(type(n) is int and abs(n) < 10 ** 6 for n in v)
+        for k, v in value.items())
+
+
+def _is_names(value):
+    return isinstance(value, list) and len(value) <= 3 and all(isinstance(v, str) for v in value)
+
+
 def _is_colors(value):
     return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
 
@@ -42,6 +52,9 @@ FIELDS = {
     "theme": (PLAIN, lambda v: v in THEMES),
     "theme_changes": ("daily", lambda v: v in THEME_CHANGES),
     "theme_picture": (0, lambda v: type(v) is int and 0 <= v < 10 ** 9),  # which of its pictures, counted
+    "study_panel": (True, lambda v: isinstance(v, bool)),  # shown beside the text in the Read tab
+    "compare": (["en_bsb", "en_kjv"], _is_names),  # the Bibles to compare with
+    "windows": ({}, _is_places),  # where each window was closed: {window: [x, y, width, height]}
     "auto_update": (True, lambda v: isinstance(v, bool)),
     "skip_version": ("", lambda v: isinstance(v, str)),
 }
@@ -53,7 +66,7 @@ class Settings:
         self._file = SavedFile(path)
         self._other = {}  # what is in the file that this version does not know
         for name, (default, _) in FIELDS.items():
-            setattr(self, name, dict(default) if isinstance(default, dict) else default)
+            setattr(self, name, default.copy() if isinstance(default, (dict, list)) else default)
         data = self._file.load(lambda d: isinstance(d, dict))
         if data is not None:
             self._take(data)

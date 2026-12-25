@@ -113,6 +113,12 @@ Sources: eBible.org (https://ebible.org), the CrossWire Bible Society (https://c
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+## Related verses
+
+`study/cross_references.txt` is made from the cross-references of OpenBible.info (https://www.openbible.info/labs/cross-references/, downloaded December 2026), under the Creative Commons Attribution license (https://creativecommons.org/licenses/by/4.0/). It was changed: only the links with the most votes are kept, at most 20 for a verse, in a shorter form.
+
+`study/verse_map.json` was worked out from the Bible texts above by `tools/make_verse_map.py`, and is part of this app.
+
 ## Menu text
 
 - Language names come from the Unicode Common Locale Data Repository (CLDR 49), © Unicode, Inc., under the Unicode License v3: `licenses/Unicode-3.0.txt`.

@@ -55,9 +55,10 @@ def get_prayer(prayer_id, translation_abbr, lang="en"):
 
 
 class PrayerWindow(QWidget):
-    def __init__(self, translation_abbr=None, prayer_id="lords-prayer", lang="en", screen=None):
+    def __init__(self, translation_abbr=None, prayer_id="lords-prayer", lang="en", screen=None, at=None):
         super().__init__()
         self._home_screen = screen  # opens centred here (the widget's screen), else the primary
+        self._at = at  # where one was last closed, on a screen that is still there
         self._translation_abbr = translation_abbr or "en_kjv"
         self._prayer_id = prayer_id
         self._lang = lang
@@ -182,7 +183,8 @@ class PrayerWindow(QWidget):
                 color: {rgba(text)};
                 background-color: {rgba(self._colors["button_bg"])};
                 border: 1px solid {rgba(self._colors["button_border"])};
-                border-radius: 20px;
+                border-radius: 19px;
+                min-height: 0px;
                 font-family: "Segoe UI";
                 padding: 0 22px;
             }}
@@ -286,12 +288,13 @@ class PrayerWindow(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         if not self._placed:
-            home = self._home_screen
+            home = (self._at and QApplication.screenAt(self._at)) or self._home_screen
             if home not in QApplication.screens():  # none given, or since unplugged
                 home = self.screen() or QApplication.primaryScreen()
             self._fit_window(home)
             geo = home.availableGeometry()
-            self.move(geo.center() - self.rect().center())
+            self.move(self._at or geo.center() - self.rect().center())
+            self._clamp_to_screen()
             self._placed = True
             self.activateWindow()
 

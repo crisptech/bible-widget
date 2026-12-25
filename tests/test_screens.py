@@ -97,6 +97,19 @@ R.check("the prayer window fits that screen", laptop.contains(prayer.geometry())
 prayer.close()
 qt.processEvents()
 
+w.open_prayer("magnificat"); qt.processEvents(); prayer = w._prayer_windows[-1]
+prayer.move(2560 + 40, 30); prayer.close(); qt.processEvents()
+w.open_prayer("magnificat"); qt.processEvents(); prayer = w._prayer_windows[-1]
+R.check("a prayer opens again where it was closed", (prayer.x(), prayer.y()) == (2600, 30), (prayer.x(), prayer.y()))
+prayer.close(); qt.processEvents()
+
+w.open_verses("read"); qt.processEvents()
+bible = w._verses_window
+R.check("the Bible window fits the laptop, title bar and all", bible.y() >= laptop.top()
+        and bible.y() + 40 + bible.height() <= laptop.bottom() + 1 and bible.x() >= laptop.left()
+        and bible.width() <= laptop.width(), (bible.y(), bible.size(), laptop.getRect()))
+bible.close(); qt.processEvents()
+
 # A prayer opened on the big screen and dragged onto the laptop is sized for the laptop
 w.settings.screen = "BIG"
 w.open_prayer("magnificat")

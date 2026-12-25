@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QTimer, qInstallMessageHandler, QtMsgType, QLockFile, QDir
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 import paths
+import app_style
 import crash_log
 import installed
 import updater
@@ -100,6 +101,7 @@ def run_widget():
         sys.exit(run())
     _setup_logging()
     app = QApplication(sys.argv)
+    app_style.apply(app)
     app.setWindowIcon(make_tray_icon(light_taskbar=False))  # dialogs and windows show the cross
     # The widget is a tool window; closing a dialog must not end the app
     app.setQuitOnLastWindowClosed(False)

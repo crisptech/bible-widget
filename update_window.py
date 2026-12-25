@@ -21,7 +21,6 @@ class UpdateWindow(QDialog):
         self._tr = tr
         self.setWindowTitle(tr("Update Available"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
-        self.resize(520, 420)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
@@ -55,6 +54,7 @@ class UpdateWindow(QDialog):
         self.self_update = updater.can_self_update() and bool(release.get("zip_url")) and bool(release.get("sha_url"))
         self.go = QPushButton(tr("Update Now") if self.self_update else tr("Open Download Page"))
         self.go.setDefault(True)
+        self.go.setProperty("main", True)
         self.go.clicked.connect(self._update_now if self.self_update else self._open_page)
         buttons.addWidget(self.go)
         layout.addLayout(buttons)

@@ -1,5 +1,31 @@
 # Changelog
 
+## v3.0.0 (2026-12-24)
+
+### Added
+- **Read the Bible**: double-click the widget to open its verse in the whole chapter. The new Read tab has every book and chapter of all 36 Bibles, with section headings where a Bible has them. Click a verse to show it on the widget, add it to your favorites, copy it or save it as an image.
+- **Highlights and notes**: five colors, and a note on any verse, saved as you type. They show in every Bible, not only the one you made them in. The Notes tab lists them all. Like favorites, only you can erase them: a second copy is kept in `%APPDATA%\Bible Widget\Notes`.
+- **Related verses**: the verses that belong with the one you chose, with their text. Click one to go there, and Back to return. From OpenBible.info's cross-references (Creative Commons Attribution).
+- **Compare translations**: the chosen verse in up to three more Bibles, or the whole chapter in two or three columns with Side by Side.
+- **Verse numbers that match**: the app now knows where its Bibles count differently, so Psalm 23 in English opens as Psalm 22 in Latin and Russian.
+- **Read Chapter**: in the widget's right-click menu, and in Find, Favorites and History.
+
+### Changed
+- **One look for every window**, light or dark along with Windows. Windows open again where you left them, and empty lists say what belongs in them.
+- **A new verse fades in** on the widget.
+- The tray menu's Verses... is now Bible..., and opens the Read tab.
+- **Send Feedback** opens the new discussions page on GitHub. Problems can still be reported under Issues.
+
+### Proof
+- **Verse numbers**: 6 well-known verses in all 36 Bibles say what they should, 216 of 216. Going by the number alone, 199 did.
+- **Related verses**: every one of the 307,839 links leads to a real verse of the King James Version. Of the 30,511 verses they use, no other Bible lacks more than 6, and those are left out there. They load in about 0.03 s, the first time you choose a verse.
+- **Reader**: the next chapter takes 5 ms of work. The window opens in about 0.55 s (the smaller one in 2.4.0 took 0.2 s). Memory with it open is about 150 MB, and 170 MB with three Bibles compared.
+- **Widget**: 73.3 MB of memory (was 72.5 MB) and no measurable processor time while it sits there. It starts in 0.47 s (was 0.43 s), medians of 10 starts each on a busy PC.
+- **Size**: the download is 71.7 MB (was 70.2 MB) and the installer 53.8 MB (was 52.4 MB).
+- **Your notes** came back after a damaged file, a deleted folder and a move to another folder, tested on the real download.
+- **Updating** works from 2.1.0, 2.2.0, 2.3.0, 2.3.1 and 2.4.0 with your files unchanged, and all 15 update scenarios pass.
+- 1,077 checks in the test suite pass (959 in the last version), 0 fail.
+
 ## v2.4.0 (2026-12-24)
 
 ### Added

@@ -37,7 +37,8 @@ def run():
 
     tmp = tempfile.mkdtemp(prefix="BibleWidget-selftest-")
     paths.DATA_DIR = tmp
-    paths.SAFE_DIR = os.path.join(tmp, "safe")  # never your own favorites
+    paths.SAFE_DIR = os.path.join(tmp, "safe")  # never your own favorites or notes
+    paths.SAFE_NOTES_DIR = os.path.join(tmp, "safe-notes")
     settings.forget()
     startup.repair = lambda: None
     updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # only the check asked for below goes online
@@ -73,6 +74,22 @@ def run():
     for page in ("general", "appearance", "updates", "about"):
         check(f"settings open: {page}", lambda p=page: (c.open_settings(p), c._settings_window.isVisible()
                                                         and c._settings_window.page() == p)[1])
+
+    def reads():
+        c.open_verses("read", ("John 3:16", "", "en_kjv"))
+        reader = c._verses_window.reader
+        reader.panel.show_tab("related")
+        related = len(reader.panel._links)
+        reader.change_translation("la_vulgate")
+        reader.go("la_vulgate", "Psalmi", 22, 1, 1)
+        reader.change_translation("en_kjv")
+        return related > 5 and (reader.book, reader.chapter) == ("Psalms", 23)
+    check("a chapter opens, with related verses and the right psalm", reads)
+
+    def notes_kept():
+        c.set_note(["43.3.16"], color="blue", note="self-test")
+        return os.path.isfile(os.path.join(tmp, "notes.json")) and c.notes.get("43.3.16") == ("blue", "self-test")
+    check("a note is saved", notes_kept)
     check("settings are saved", lambda: (c.settings.save(), os.path.isfile(os.path.join(tmp, "settings.json")))[1])
     check("history records verses", lambda: len(c.history.entries) >= 1)
 
@@ -141,6 +158,8 @@ def run():
     report = {"version": VERSION, "frozen": paths.FROZEN, "python": sys.version.split()[0],
               "passed": len(checks) - len(failed), "failed": len(failed), "checks": checks,
               "update_check_result": network_result}
+    for window in (c._verses_window, c._settings_window):
+        window.close()  # each saves where it was, so before the folder goes
     shutil.rmtree(tmp, ignore_errors=True)
     text = json.dumps(report, indent=1)
     path = report_path(sys.argv)

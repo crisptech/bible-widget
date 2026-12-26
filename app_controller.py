@@ -6,9 +6,10 @@ import time
 import threading
 import datetime
 import logging
-from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices
 from PySide6.QtCore import Qt, QEvent, QObject, QPoint, QRect, QTimer, Signal, QUrl
+import app_style
 import paths
 import settings
 import startup
@@ -131,7 +132,7 @@ class AppController(QObject):
         QApplication.setLayoutDirection(Qt.RightToLeft if self.menu_lang in RTL_MENU_LANGUAGES
                                         else Qt.LeftToRight)
         install_qt_translator(self.menu_lang)  # Qt's own (human-made) translations of OK, Cancel...
-        menu = QMenu()
+        menu = app_style.Menu()
 
         def add(label, slot):
             action = QAction(label, menu)
@@ -199,7 +200,7 @@ class AppController(QObject):
     def _open_context_menu(self, pos):
         """Right-click on the card: quick actions for the verse it shows."""
         s = self._menu_text
-        menu = QMenu(self.card)
+        menu = app_style.Menu(self.card)
         back = menu.addAction(s("Back"))
         back.setEnabled(self._can_go_back())
         back.triggered.connect(lambda: self._go_back())

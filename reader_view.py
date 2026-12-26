@@ -19,7 +19,7 @@ import verses
 import versification
 from app_style import Bar, Combo, Swatch
 from notes import COLORS, verse_key
-from settings import DEFAULT_READER, LISTEN_SPEEDS, READING_SIZE, READING_SIZES, RECORDED_BIBLE, WINDOWS_VOICE
+from settings import DEFAULT_READER, LISTEN_SPEEDS, READING_SIZE, READING_SIZES, WINDOWS_VOICE
 from study_panel import StudyPanel
 
 TEXT_WIDTH = 640  # the widest a line of text of the usual size gets: longer ones are hard to follow
@@ -426,7 +426,6 @@ class ReaderView(QWidget):
         for button in (self.pause_button, self.stop_button):
             button.setAutoDefault(False)
         self.person_button = QPushButton(tr("Hear a Person Read"))
-        self.person_button.setToolTip(bl.get_translation_name(RECORDED_BIBLE))
         self.person_button.setAutoDefault(False)
         self.person_button.clicked.connect(self._hear_person)
         self.listen_bar = Bar((self.listen_label,), (self.person_button, self.pause_button, self.stop_button))
@@ -531,15 +530,15 @@ class ReaderView(QWidget):
     # ----- Reading aloud -----
 
     def start_listening(self, reader=None):
-        """Read aloud from the chosen verse, or from the top, to the end of the chapter. In the Bible that was
-        recorded a person reads, unless you chose Windows' voice."""
+        """Read aloud from the chosen verse, or from the top, to the end of the chapter: by a person if this
+        chapter was recorded, unless you chose Windows' voice."""
         self.stop_listening()
         self.listen.setChecked(False)
         if self.book is None:
             return
         rows = [(verse, text) for _, text, verse in verses.chapter_verses(self.translation, self.book, self.chapter)
                 if text.strip()]
-        if self.translation == RECORDED_BIBLE:
+        if recordings.find(self.translation, self.book, self.chapter):
             reader = reader or self._controller.settings.listen_reader or self._ask_reader()
             if not reader:
                 return
@@ -550,8 +549,8 @@ class ReaderView(QWidget):
     def _ask_reader(self):
         """Once, before the first download."""
         answer = self.window().ask(
-            "A person can read this Bible to you. Each chapter is downloaded from openbible.com when you first "
-            "listen to it (3 to 5 MB on average) and kept on this PC. You can change this in Settings.",
+            "A person can read this Bible to you. Each chapter is downloaded from openbible.com or archive.org when "
+            "you first listen to it (2 to 5 MB on average) and kept on this PC. You can change this in Settings.",
             ("Hear a Person Read", "Use Windows' Voice"))
         reader = (DEFAULT_READER, WINDOWS_VOICE, None)[answer]
         if reader:
@@ -559,8 +558,7 @@ class ReaderView(QWidget):
         return reader
 
     def _start_recording(self, reader, rows):
-        chapter = (recordings.find(reader, self.book, self.chapter)
-                   or recordings.find(DEFAULT_READER, self.book, self.chapter))
+        chapter = recordings.find(self.translation, self.book, self.chapter, reader)
         if chapter is None or len(chapter.starts) != len(rows):
             return False
         parts = [(verse, start) for (verse, _), start in zip(rows, chapter.starts)
@@ -614,11 +612,19 @@ class ReaderView(QWidget):
         self._voice, self._spoken_verses = voice, spoken
         self.listen.setChecked(True)
         self.pause_button.setText(self._tr("Pause"))
-        self.person_button.setVisible(voice is self._speech and self.translation.startswith("en_"))
+        offered = voice is self._speech and self.translation.startswith("en_")
+        self.person_button.setToolTip(bl.get_translation_name(self._recorded_bible()) if offered else "")
+        self.person_button.setVisible(offered)
         self.listen_bar.show()
 
+    def _recorded_bible(self):
+        """This Bible if this chapter of it was recorded, or else the nearest one in English that was."""
+        nearest = ("en_bsb",) if self.translation in ("en_bbe", "en_web") else ("en_kjv", "en_bsb")
+        return next((bible for bible in (self.translation, *nearest)
+                     if recordings.find(bible, self.book, self.chapter)), "en_bsb")
+
     def _hear_person(self):
-        """From the verse Windows' voice has come to, in the Bible that was recorded."""
+        """From the verse Windows' voice has come to, in a Bible that was recorded."""
         verse = self.text._spoken
         reader = self._controller.settings.listen_reader
         if reader == WINDOWS_VOICE:
@@ -627,8 +633,9 @@ class ReaderView(QWidget):
         self.stop_listening()
         if verse is not None:
             self.choose(verse, verse)
-        if self.translation != RECORDED_BIBLE:
-            self.change_translation(RECORDED_BIBLE)
+        bible = self._recorded_bible()
+        if self.translation != bible:
+            self.change_translation(bible)
         self.start_listening()
 
     def _speed(self):

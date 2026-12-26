@@ -24,7 +24,9 @@ LISTEN_SPEEDS = {"slow": 0.8, "normal": 1.0, "fast": 1.25, "faster": 1.5}  # how
 READERS = {"hays": "Barry Hays", "souer": "Bob Souer", "gilbert": "Jordan Scott Gilbert"}  # recorded, a person each
 DEFAULT_READER = "hays"
 WINDOWS_VOICE = "windows"
-RECORDED_BIBLE = "en_bsb"  # the one they read
+# The Bibles people read to you, and who: those of the first are to choose from
+RECORDED = {"en_bsb": READERS, "en_kjv": {"armenta": "Michael Armenta"}, "en_web": {"altman": "Ron Altman"},
+            "en_bbe": {"khand": "KHand, Mark Penfold"}}
 READING_SIZE = 13
 THEME_CHANGES = ("daily", "verse", "same")  # when a painted theme gets a new picture
 

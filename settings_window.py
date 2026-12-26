@@ -11,10 +11,10 @@ import recordings
 import startup
 import themes
 from app_style import Combo, installed_fonts
-from settings import DEFAULT_READER, READERS, READING_SIZES, WINDOWS_VOICE
+from settings import DEFAULT_READER, READERS, READING_SIZES, RECORDED, WINDOWS_VOICE
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
-from bible_loader import get_available_translations
+from bible_loader import get_available_translations, get_translation_name
 from menu_strings import get_available_languages, get_translated_language_name
 
 FEEDBACK_URL = f"https://github.com/{REPO}/discussions"
@@ -256,8 +256,11 @@ class SettingsWindow(QDialog):
         self.listen_reader = self._combo([*READERS.items(), (WINDOWS_VOICE, tr("Windows' voice"))],
                                          c.settings.listen_reader or DEFAULT_READER, c.set_listen_reader)
         form.addRow(tr("Read aloud by"), self.listen_reader)
-        note = _label(tr("These three people read the Berean Standard Bible. Each chapter is downloaded from openbible.com when "
-                         "you first listen to it, and kept on this PC. Windows' voice reads the other Bibles."))
+        others = [f"{get_translation_name(bible)}{' (Genesis - Malachi)' if bible == 'en_bbe' else ''}: {', '.join(who.values())}"
+                  for bible, who in RECORDED.items()]
+        note = _label("\n".join(others) + "\n\n" + tr(
+            "Each chapter is downloaded from openbible.com or archive.org when you first listen to it, and kept on this PC. "
+            "Windows' voice reads the other Bibles."))
         note.setWordWrap(True)
         form.addRow("", note)
         self.recordings_size = QLabel()

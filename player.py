@@ -10,6 +10,15 @@ from version import VERSION
 log = logging.getLogger("bible_widget")
 
 
+def request_for(chapter):
+    request = QNetworkRequest(QUrl(chapter.url))
+    request.setHeader(QNetworkRequest.UserAgentHeader, f"BibleWidget/{VERSION}")
+    if chapter.part is not None:
+        request.setRawHeader(b"Range", b"bytes=%d-%d" % (chapter.part, chapter.part + chapter.size - 1))
+    request.setTransferTimeout(30000)
+    return request
+
+
 class Recording(QObject):
     """Plays as Speech speaks: `reading(n)` as part n begins, `ended()` after the last, also when it was stopped
     or failed. `loading(percent)` while a chapter is downloaded."""
@@ -78,10 +87,7 @@ class Recording(QObject):
     # ----- Getting the chapter -----
 
     def _download(self):
-        request = QNetworkRequest(QUrl(self._chapter.url))
-        request.setHeader(QNetworkRequest.UserAgentHeader, f"BibleWidget/{VERSION}")
-        request.setTransferTimeout(30000)
-        reply = self._reply = self._net.get(request)
+        reply = self._reply = self._net.get(request_for(self._chapter))
         self.loading.emit(0)
         reply.downloadProgress.connect(lambda done, total: self._on_progress(reply, done))
         reply.finished.connect(lambda: self._on_downloaded(reply))

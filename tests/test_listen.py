@@ -11,6 +11,7 @@ qt = app()
 R = Results()
 w = ac.AppController()
 w._notify = lambda *a, **k: None
+w.set_listen_reader("windows")  # a person reads the King James too: that is in test_recordings.py
 w.set_translation("en_kjv")
 w.show()
 w.open_verses("read", ("John 11:35", "", "en_kjv"))

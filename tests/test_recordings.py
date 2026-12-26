@@ -20,7 +20,7 @@ import settings
 import verses
 
 R = Results()
-BSB = settings.RECORDED_BIBLE
+BSB = "en_bsb"
 
 
 def until(done, seconds=15):
@@ -32,27 +32,41 @@ def until(done, seconds=15):
 
 
 # ----- When each verse begins, for every reader and chapter -----
-for reader in settings.READERS:
-    wrong, missing, names, unread, chapters = [], [], set(), 0, 0
-    for number, book in enumerate(bl.get_books(BSB), 1):
-        for n in bl.get_chapters(BSB, book):
-            chapters += 1
-            c, rows = recordings.find(reader, book, n), verses.chapter_verses(BSB, book, n)
-            if c is None:
+LEFT_OUT = {"gilbert": ["Judges 17", "2 Samuel 7", "2 Chronicles 16", "Luke 14"],  # the files hold another chapter
+            "armenta": ["Exodus 22", "2 Samuel 19", "2 Chronicles 4", "2 Chronicles 8", "Job 14"],  # not read, or only a part
+            "khand": ["Zechariah 4"]}
+UNREAD = {"gilbert": 4, "armenta": 33, "khand": 46}  # verses the reader left out
+for bible, readers in settings.RECORDED.items():
+    books = [(book, n) for book in bl.get_books(bible) for n in bl.get_chapters(bible, book)]
+    if bible == "en_bbe":
+        books = books[:929]  # the Old Testament
+    for reader in readers:
+        wrong, missing, names, unread = [], [], set(), 0
+        for book, n in books:
+            c, rows = recordings.find(bible, book, n, reader), verses.chapter_verses(bible, book, n)
+            if c is None or c.reader != reader:
                 missing.append(f"{book} {n}")
                 continue
             known = [s for s in c.starts if s is not None]
             unread += len(rows) - len(known)
             names.add(c.name)
-            if (len(c.starts) != len(rows) or not known or any(b <= a for a, b in zip(known, known[1:])) or c.size < 100_000
-                    or not re.fullmatch(rf"BSB_{number:02}_\w+_{n:03}(_[HG])?\.mp3", c.name) or not re.fullmatch("[0-9a-f]{16}", c.sha)):
+            number = bl.get_books(bible).index(book) + 1
+            right_name = (rf"BSB_{number:02}_\w+_{n:03}(_[HG])?\.mp3" if bible == BSB else r"\w+_64kb_\d+\.mp3")
+            if (len(c.starts) != len(rows) or not known or any(b <= a for a, b in zip(known, known[1:])) or c.size < 60_000
+                    or not re.fullmatch(right_name, c.name) or not recordings._FILE.fullmatch(c.name)
+                    or (c.part is None) != (bible == BSB) or not re.fullmatch("[0-9a-f]{16}", c.sha)
+                    or known[-1] > c.size / (8000 if c.part else 7000)):  # after the end of the file
                 wrong.append((book, n))
-    R.check(f"{reader}: every chapter has its file, and a time for its verses in order", chapters == 1189 and not wrong
-            and len(names) == 1189 - len(missing), (chapters, len(names), wrong[:5]))
-    R.check(f"{reader}: no other files left out than the ones that hold another chapter", missing == (
-        ["Judges 17", "2 Samuel 7", "2 Chronicles 16", "Luke 14"] if reader == "gilbert" else []), missing)
-    R.check(f"{reader}: hardly a verse without a time", unread <= (4 if reader == "gilbert" else 0), unread)
-R.check("a chapter there is not", recordings.find("souer", "Jude", 2) is None and recordings.find("souer", "Judas", 1) is None)
+        R.check(f"{reader}: every chapter has its file, and a time for its verses in order", not wrong
+                and len(names) == len(books) - len(missing), (len(books), len(names), wrong[:5]))
+        R.check(f"{reader}: no chapters left out but those that were not recorded", missing == LEFT_OUT.get(reader, []), missing)
+        R.check(f"{reader}: hardly a verse without a time", unread <= UNREAD.get(reader, 0), unread)
+R.check("a chapter there is not", recordings.find(BSB, "Jude", 2) is None and recordings.find(BSB, "Judas", 1) is None
+        and recordings.find("en_bbe", "Matthew", 1) is None and recordings.find("en_asv", "Jude", 1) is None)
+R.check("a chapter this reader does not have: another person reads it",
+        recordings.find(BSB, "Luke", 14, "gilbert").reader == settings.DEFAULT_READER)
+R.check("the King James without a chapter: there is none, and none by the readers of another Bible", recordings.find("en_kjv", "Job", 14, "hays") is None)
+R.check("a reader of another Bible", recordings.find("en_kjv", "Jude", 1, "souer").reader == "armenta")
 
 # ----- A server with a silent chapter: 6 seconds, a verse in every second or two -----
 sound = io.BytesIO()
@@ -65,7 +79,7 @@ asked, answer = [], [200, SILENCE, 0]
 
 class Server(BaseHTTPRequestHandler):
     def do_GET(self):
-        asked.append((self.path, self.headers.get("User-Agent")))
+        asked.append((self.path, self.headers.get("User-Agent"), self.headers.get("Range")))
         code, data, wait = answer
         self.send_response(code)
         self.send_header("Content-Length", str(len(data)))
@@ -83,10 +97,12 @@ class Server(BaseHTTPRequestHandler):
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
 Thread(target=server.serve_forever, daemon=True).start()
-recordings.SITE = f"http://127.0.0.1:{server.server_port}/"
+for name in recordings.SOURCES:
+    recordings.SOURCES[name] = f"http://127.0.0.1:{server.server_port}/{name}/"
 SHA = hashlib.sha256(SILENCE).hexdigest()[:16]
-recordings.find = lambda reader, book, chapter: recordings.Chapter(
-    reader, f"BSB_19_Psa_117.mp3 {len(SILENCE)} {SHA} 10 20")  # verse 1 at 1.0 s, verse 2 at 3.0 s
+FILES = {BSB: "BSB_19_Psa_117.mp3", "en_kjv": "bible_056_kjv_64kb.mp3@5000"}
+recordings.find = lambda bible, book, chapter, reader=None: recordings.Chapter(  # verse 1 at 1.0 s, verse 2 at 3.0 s
+    settings.DEFAULT_READER if bible == BSB else "armenta", f"{FILES[bible]} {len(SILENCE)} {SHA} 10 20") if bible in FILES else None
 
 w = ac.AppController()
 w._notify = lambda *a, **k: None
@@ -190,26 +206,32 @@ reader.step(1); qt.processEvents()
 R.check("another chapter stops it", not reader._recording.playing and not bar())
 answer[2] = 0
 
-# ----- A chapter this reader does not have -----
-stand_in = recordings.find
-recordings.find = lambda reader, *place: None if reader == "gilbert" else stand_in(reader, *place)
-w.set_listen_reader("gilbert"); reader.go(BSB, "Psalms", 117); reader.listen.click()
-R.check("another person reads it", until(lambda: reader._recording._at == 0) and reader._recording._chapter.reader == settings.DEFAULT_READER)
-reader.stop_listening()
-recordings.find = stand_in; w.set_listen_reader(settings.DEFAULT_READER)
+# ----- A Bible whose files hold many chapters -----
+asked.clear(); heard.clear(); said.clear()
+reader.go("en_kjv", "Psalms", 117); reader.listen.click()
+R.check("the King James by a person, only its part of the file", until(lambda: not reader._recording.playing) and heard == [None, 1, 2, None]
+        and len(asked) == 1 and asked[0][0] == "/armenta/bible_056_kjv_64kb.mp3" and asked[0][2] == f"bytes=5000-{4999 + len(SILENCE)}"
+        and not said, (heard, asked, said))
+R.check("kept under a name of its own", os.path.exists(os.path.join(TMP, "recordings", "armenta", "bible_056_kjv_64kb_5000.mp3")))
 
 # ----- From another Bible to the one that was recorded -----
 del reader._start_speech
 import speech
 speech.ENGINES = ("mock",)
-reader.go("en_kjv", "Psalms", 117); reader.listen.click()
-R.check("in another English Bible Windows' voice reads, and a person is offered", reader._speech.playing and not reader.person_button.isHidden())
+reader.go("en_bbe", "Psalms", 117); reader.listen.click()
+R.check("in another English Bible Windows' voice reads, and a person is offered", reader._speech.playing and not reader.person_button.isHidden()
+        and reader.person_button.toolTip() == bl.get_translation_name(BSB), reader.person_button.toolTip())
 until(lambda: reader.text._spoken == 2)
 reader.person_button.click()
 R.check("a click goes to the verse it was at, read by a person", until(lambda: reader._recording.playing and reader._recording._at == 0)
         and not reader._speech.playing and (reader.translation, reader.chosen, reader.text._spoken) == (BSB, (2, 2), 2),
         (reader.translation, reader.chosen, reader.text._spoken))
 reader.stop_listening()
+R.check("from an older English to the King James", [reader._recorded_bible() for reader.translation in ("en_geneva", "en_ylt", "en_bbe", BSB)]
+        == ["en_kjv", "en_kjv", BSB, BSB])
+del FILES["en_kjv"]
+R.check("a chapter the King James lacks: to the Berean Standard Bible", [reader._recorded_bible() for reader.translation in ("en_kjv", "en_ylt")]
+        == [BSB, BSB])
 reader.change_translation("fi_finnish"); reader.listen.click()
 R.check("not offered in another language", reader._speech.playing and reader.person_button.isHidden())
 reader.stop_listening()
@@ -219,7 +241,7 @@ w.open_settings("text")
 sw = w._settings_window
 R.check("the readers in Settings", [sw.listen_reader.itemText(i) for i in range(sw.listen_reader.count())]
         == [*settings.READERS.values(), "Windows' voice"] and sw.listen_reader.currentData() == settings.DEFAULT_READER)
-R.check("how much is kept", sw.delete_recordings.isEnabled() and "9" in sw.recordings_size.text(), sw.recordings_size.text())
+R.check("how much is kept", sw.delete_recordings.isEnabled() and "188" in sw.recordings_size.text(), sw.recordings_size.text())
 mine = os.path.join(TMP, "recordings", "souer", "my notes.txt")
 os.makedirs(os.path.dirname(mine), exist_ok=True); open(mine, "w").write("mine")
 sw.delete_recordings.click()

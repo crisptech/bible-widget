@@ -64,6 +64,11 @@ w.copy_verse()
 R.check("Copy Verse adds the translation", QApplication.clipboard().text() == "Jesus wept.\nJohn 11:35 (KJV)",
         repr(QApplication.clipboard().text()))
 R.check("Copy Verse says it was copied", toasts == ["Verse copied"], toasts)
+import app_style
+app_style.apply(qt)
+R.check("menus are drawn by Windows' own style, with their submenus", all(isinstance(m, app_style.Menu) for m in
+        [w._menu, *(a.menu() for a in w._menu.actions() if a.menu())]) and "QMenu" not in qt.styleSheet()
+        and qt.palette("QMenu") != qt.palette())
 copy_action = next(a for a in w._menu.actions() if a.text() == "Copy Verse")
 QApplication.clipboard().clear()
 copy_action.trigger()  # the tray action passes Qt's "checked" flag; it must still copy

@@ -5,7 +5,7 @@ import logging
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLineEdit, QPushButton,
     QTreeWidget, QTreeWidgetItem, QLabel, QHeaderView, QAbstractItemView, QApplication,
-    QStyledItemDelegate, QStyle, QStyleOptionViewItem, QMenu, QMessageBox
+    QStyledItemDelegate, QStyle, QStyleOptionViewItem, QMessageBox
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -191,7 +191,7 @@ class VersesWindow(QWidget):
         if item is None:
             return
         tree.setCurrentItem(item)
-        menu = QMenu(tree)
+        menu = app_style.Menu(tree)
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for label, slot in self._actions(tree, kind):
             menu.addAction(self._tr(label).replace("&", "&&")).triggered.connect(slot)

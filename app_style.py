@@ -3,7 +3,7 @@ text fields are drawn. The card on the desktop and the prayers have colours of t
 
 from PySide6.QtCore import Qt, QEvent, QPointF, QRectF, QSize
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QStyleFactory, QToolButton, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QGridLayout, QHBoxLayout, QMenu, QStyleFactory, QToolButton, QWidget
 
 LIGHT = {
     "window": "#f3f3f1", "surface": "#ffffff", "raised": "#ffffff", "hover": "#ebebe8", "pressed": "#deded9",
@@ -117,11 +117,6 @@ QScrollBar::handle:horizontal {{ min-width: 36px; }}
 QScrollBar::handle:hover {{ background: {muted}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
-QMenu {{ background: {raised}; color: {text}; border: 1px solid {line}; padding: 5px; }}
-QMenu::item {{ padding: 6px 26px; border-radius: 4px; }}
-QMenu::item:selected {{ background: {hover}; }}
-QMenu::item:disabled {{ color: {muted}; }}
-QMenu::separator {{ height: 1px; background: {line}; margin: 5px 8px; }}
 QLabel[muted="true"] {{ color: {muted}; }}
 QFrame[panel="true"] {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; }}
 QProgressBar {{ background: {pressed}; border: none; border-radius: 4px; }}
@@ -129,14 +124,36 @@ QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 """
 
 
+def _menu_style():
+    """The style Windows' version has, which apply() replaces for everything but menus."""
+    app = QApplication.instance()
+    return QStyleFactory.create(getattr(app, "_bible_widget_style", app.style().name()))
+
+
+class Menu(QMenu):
+    """A menu as Windows draws them: rounded and in its colours on Windows 11."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        style = _menu_style()
+        style.setParent(self)
+        self.setStyle(style)
+
+    def addMenu(self, title):
+        menu = Menu(title, self)
+        super().addMenu(menu)
+        return menu
+
+
 def apply(app):
     """Give the whole app its look; again when Windows changes between light and dark."""
-    if not getattr(app, "_bible_widget_style", False):
-        app._bible_widget_style = True
+    if not hasattr(app, "_bible_widget_style"):
+        app._bible_widget_style = app.style().name()
         app.setStyle(QStyleFactory.create("Fusion"))
         app.styleHints().colorSchemeChanged.connect(lambda _: apply(app))
     c = colors()
     app.setPalette(_palette(c))
+    app.setPalette(_palette({**c, "text": "#ffffff" if is_dark() else "#000000"}), "QMenu")
     app.setStyleSheet(_SHEET.format(**c))
 
 

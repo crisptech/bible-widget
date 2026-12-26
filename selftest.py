@@ -139,7 +139,8 @@ def run():
             f.setsampwidth(2)
             f.setframerate(8000)
             f.writeframes(bytes(16000))  # a second of silence
-        return (all(recordings.find(reader, "Revelation", 22) for reader in settings.READERS) and QMediaPlayer().pitchCompensation()
+        return (all(recordings.find(bible, "Malachi", 3, reader).reader == reader
+                    for bible, readers in settings.RECORDED.items() for reader in readers) and QMediaPlayer().pitchCompensation()
                 and listened(sound.getvalue(), lambda p: p.position() > 300))
     check("the recordings for Listen can be played", recordings_play)
     check("settings are saved", lambda: (c.settings.save(), os.path.isfile(os.path.join(tmp, "settings.json")))[1])
@@ -209,18 +210,20 @@ def run():
         def recordings_there():
             # Of each reader the shortest chapter, from the web: still the file whose verses were timed
             import recordings
-            from PySide6.QtCore import QEventLoop, QUrl
-            from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
-            for reader in settings.READERS:
-                chapter = recordings.find(reader, "Psalms", 117)
-                reply = QEventLoop()
-                net = QNetworkAccessManager()
-                got = net.get(QNetworkRequest(QUrl(chapter.url)))
-                got.finished.connect(reply.quit)
-                reply.exec()
-                data = bytes(got.readAll())
-                if not chapter.is_right(data) or not listened(data, lambda p: p.position() > 300):
-                    return False
+            from player import request_for
+            from PySide6.QtCore import QEventLoop
+            from PySide6.QtNetwork import QNetworkAccessManager
+            for bible, readers in settings.RECORDED.items():
+                for reader in readers:
+                    chapter = recordings.find(bible, "Psalms", 117, reader)
+                    reply = QEventLoop()
+                    net = QNetworkAccessManager()
+                    got = net.get(request_for(chapter))
+                    got.finished.connect(reply.quit)
+                    reply.exec()
+                    data = bytes(got.readAll())
+                    if not chapter.is_right(data) or not listened(data, lambda p: p.position() > 300):
+                        return False
             return True
         check("each reader's recordings are there, and play", recordings_there)
 

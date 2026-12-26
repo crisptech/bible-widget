@@ -115,7 +115,15 @@ Sources: eBible.org (https://ebible.org), the CrossWire Bible Society (https://c
 
 ## Recordings
 
-The recordings Listen plays are not in the download. The app gets them from openbible.com, a chapter at a time: the Berean Standard Bible read by Bob Souer, Barry Hays and Jordan Scott Gilbert, dedicated to the public domain (CC0 1.0) by their publisher (https://bereanbible.com/audio/ and https://berean.bible/terms.htm, December 2026). `study/times_souer.txt`, `study/times_hays.txt` and `study/times_gilbert.txt`, which say when each verse begins, were worked out from them by `tools/make_verse_times.py`, and are part of this app.
+The recordings Listen plays are not in the download. The app gets them a chapter at a time.
+
+- From openbible.com: the Berean Standard Bible read by Bob Souer, Barry Hays and Jordan Scott Gilbert, dedicated to the public domain (CC0 1.0) by their publisher (https://bereanbible.com/audio/ and https://berean.bible/terms.htm, December 2026).
+- From archive.org, recordings by LibriVox volunteers, which LibriVox (https://librivox.org/pages/public-domain/, December 2026) dedicates to the public domain in the USA; in other countries their status may differ:
+  - King James Version, read by Michael Armenta (https://archive.org/details/bible_kjv_complete_2001_librivox)
+  - World English Bible, read by Ron Altman (https://archive.org/details/biblewebcomplete_2510_librivox)
+  - Bible in Basic English, Old Testament, read by KHand and Mark Penfold (https://archive.org/details/basicbible_oldtestament_2409_librivox)
+
+The files `study/times_*.txt`, which say when each verse begins, were worked out from the recordings by `tools/make_verse_times.py`, and are part of this app.
 
 ## Related verses
 

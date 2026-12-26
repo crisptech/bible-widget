@@ -113,6 +113,10 @@ Sources: eBible.org (https://ebible.org), the CrossWire Bible Society (https://c
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+## Recordings
+
+The recordings Listen plays are not in the download. The app gets them from openbible.com, a chapter at a time: the Berean Standard Bible read by Bob Souer, Barry Hays and Jordan Scott Gilbert, dedicated to the public domain (CC0 1.0) by their publisher (https://bereanbible.com/audio/ and https://berean.bible/terms.htm, December 2026). `study/times_souer.txt`, `study/times_hays.txt` and `study/times_gilbert.txt`, which say when each verse begins, were worked out from them by `tools/make_verse_times.py`, and are part of this app.
+
 ## Related verses
 
 `study/cross_references.txt` is made from the cross-references of OpenBible.info (https://www.openbible.info/labs/cross-references/, downloaded December 2026), under the Creative Commons Attribution license (https://creativecommons.org/licenses/by/4.0/). It was changed: only the links with the most votes are kept, at most 20 for a verse, in a shorter form.
@@ -132,4 +136,5 @@ The download (`BibleWidget-<version>-win64.zip`, and the installer `BibleWidget-
 
 - Python 3.13, under the Python Software Foundation License, with the libraries it lists (libffi among them): `licenses/Python.txt`.
 - Qt 6.10 and Qt for Python (PySide6 and Shiboken6 6.10.1), under the GNU Lesser General Public License v3, which builds on the GNU General Public License v3: `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0.txt`. They are used unchanged. Qt's libraries sit in the download's `_internal` folder; PySide6's Python part is packed into `BibleWidget.exe`. To use your own build of them, rebuild the download from this app's source code (https://github.com/crisptech/bible-widget, with `build.py`). Their source code is at https://download.qt.io/official_releases/qt/6.10/ and https://download.qt.io/official_releases/QtForPython/pyside6/. The third-party code inside Qt (HarfBuzz, FreeType, libpng, PCRE2, zlib and others) is listed with its licenses in `licenses/Qt-third-party.txt`.
+- FFmpeg 7.1.2, as built by the Qt Company, under the GNU Lesser General Public License v2.1 or later, which plays the recordings of Listen. Its five files (`avcodec-61.dll`, `avformat-61.dll`, `avutil-59.dll`, `swresample-5.dll` and `swscale-8.dll`) are unchanged, and can be replaced with your own build. This license, where the source code is, and the other third-party code in Qt's multimedia part: `licenses/Qt-Multimedia.txt`.
 - The Microsoft Visual C++ runtime, redistributed under Microsoft's terms for it.

@@ -408,6 +408,15 @@ class VersesWindow(QWidget):
         box.exec()
         return box.clickedButton() is clear
 
+    def ask(self, question, buttons):
+        """A question with a button for each answer, the first of them usual. Which was clicked; -1: none."""
+        box = QMessageBox(QMessageBox.Question, self.windowTitle(), self._tr(question), parent=self)
+        answers = [box.addButton(self._tr(text), QMessageBox.AcceptRole) for text in buttons]
+        box.setEscapeButton(box.addButton(self._tr("Cancel"), QMessageBox.RejectRole))
+        box.setDefaultButton(answers[0])
+        box.exec()
+        return answers.index(box.clickedButton()) if box.clickedButton() in answers else -1
+
     def _clear_history(self):
         if not self._controller.history.entries or not self._confirm_clear():
             return

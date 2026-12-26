@@ -30,6 +30,7 @@ favorites.json
 notes.json
 plan.json
 history.json
+recordings/
 updates.txt
 .update-backup*/
 *.tmp

@@ -93,11 +93,11 @@ def add_data(app_dir):
 
 def add_licenses(app_dir):
     """The licenses of the software inside the download, which they require to travel with it:
-    Qt, PySide6 and Shiboken6 (LGPL v3, which builds on the GPL v3), Python and the libraries it
+    Qt, PySide6 and Shiboken6 (LGPL v3, which builds on the GPL v3), FFmpeg (LGPL v2.1), Python and the libraries it
     lists (libffi among them), and the Unicode License for the CLDR language names."""
     out = os.path.join(app_dir, "licenses")
     os.makedirs(out, exist_ok=True)
-    for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "Qt-third-party.txt", "Unicode-3.0.txt"):
+    for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "Qt-third-party.txt", "Qt-Multimedia.txt", "Unicode-3.0.txt"):
         shutil.copy2(os.path.join(ROOT, "licenses", name), out)
     python_license = os.path.join(sys.base_prefix, "LICENSE.txt")
     if not os.path.exists(python_license):

@@ -52,6 +52,8 @@ Type: filesandordirs; Name: "{app}\_internal"
 ; Files that updates from inside the app added. Never the whole folder: it may hold files of yours.
 Type: filesandordirs; Name: "{app}\_internal"
 Type: files; Name: "{app}\update.log"
+; Recordings downloaded for Listen can take gigabytes and can be had again: they go also when your settings stay
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\recordings"
 Type: dirifempty; Name: "{app}"
 
 [Run]

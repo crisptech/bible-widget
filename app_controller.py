@@ -306,6 +306,13 @@ class AppController(QObject):
         if self._verses_window is not None:
             self._verses_window.reader.set_listen_speed(speed)
 
+    def set_listen_reader(self, reader):
+        """Who reads aloud: one of READERS, or WINDOWS_VOICE. From the next time on."""
+        self.settings.listen_reader = reader
+        self.settings.save()
+        if self._settings_window is not None:
+            self._settings_window.reader_changed()
+
     def listen(self, passage):
         """Read aloud from this verse on, in the Bible window."""
         self.open_verses("read", passage)

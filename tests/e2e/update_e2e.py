@@ -148,6 +148,7 @@ for folder in (SRV, RUNS, APPDATA, TEMP):
     os.makedirs(folder, exist_ok=True)
 REAL_USER = os.environ["USERNAME"]
 # Inherited by every exe, installer and relaunch
+REAL_LOCAL = os.environ["LOCALAPPDATA"]  # where an uninstaller looks: it does not go by the environment
 os.environ.update(APPDATA=APPDATA, LOCALAPPDATA=APPDATA, TEMP=TEMP, TMP=TEMP,
                   USERNAME=f"bw-e2e-{args.scenario}-{os.getpid()}")
 tempfile.tempdir = None
@@ -252,6 +253,7 @@ USER_FILES = {"corner.txt": "br\nX\non", "colors.txt": "text=#ffffdc00\n", "tran
               "favorites.json": '[{"ref": "John 3:16", "text": "For God", "translation": "en_kjv", "at": "x"}]',
               "notes.json": '[{"verse": "43.3.16", "color": "blue", "note": "By heart"}]',
               "plan.json": '[{"plan": "gospels", "read": ["40.1"], "active": true, "finished": "", "at": "2027-01-01T08:00:00"}]',
+              os.path.join("recordings", "hays", "BSB_19_Psa_117_H.mp3"): "a chapter you listened to",
               "history.json": "[]", os.path.join("bibles", "my_added_bible.json"): '{"Genesis": {"1": {"1": "x"}}}'}
 
 
@@ -277,6 +279,7 @@ def fresh_install(name, zip_path, installed=False):
     data_dir = data_of(app_dir)
     os.makedirs(os.path.join(data_dir, "bibles"), exist_ok=True)
     for rel, content in USER_FILES.items():
+        os.makedirs(os.path.dirname(os.path.join(data_dir, rel)), exist_ok=True)
         with open(os.path.join(data_dir, rel), "w", encoding="utf-8") as f:
             f.write(content)
     # The user named their added Bible in index.json, as the README says to
@@ -584,13 +587,18 @@ def real_uninstall(app_dir, info):
     info["started_again"] = wait_for(lambda: read(log_file).count("Bible Widget starting") > starts, 30)
     info["new_version_files_gone"] = not os.path.exists(os.path.join(app_dir, NEW_FILE))
     yours = {rel: sha(os.path.join(INSTALLED_DATA, rel)) for rel in USER_FILES if rel != "history.json"}
+    recordings = os.path.join(REAL_LOCAL, TEST_NAME, "recordings", "hays")
+    os.makedirs(recordings)
+    open(os.path.join(recordings, "BSB_19_Psa_117_H.mp3"), "w").close()
     subprocess.run([os.path.join(app_dir, "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], timeout=180)
     info["folder_gone"] = wait_for(lambda: not os.path.exists(app_dir), 30)  # it finishes from a copy of itself
+    info["recordings_gone"] = not os.path.exists(os.path.dirname(recordings))
+    shutil.rmtree(os.path.join(REAL_LOCAL, TEST_NAME), ignore_errors=True)  # the test's own
     info["app_list_after_uninstall"] = app_list_version()
     info["yours_kept"] = all(os.path.exists(os.path.join(INSTALLED_DATA, rel)) and sha(os.path.join(INSTALLED_DATA, rel)) == h
                              for rel, h in yours.items())
     return (info["app_list_after_update"] == NEW and setup.returncode == 0 and info["started_again"]
-            and info["new_version_files_gone"] and info["folder_gone"] and info["yours_kept"]
+            and info["new_version_files_gone"] and info["folder_gone"] and info["yours_kept"] and info["recordings_gone"]
             and info["app_list_after_uninstall"] is None)
 
 

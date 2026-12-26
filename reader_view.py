@@ -14,11 +14,12 @@ from PySide6.QtWidgets import (
 import app_style
 import bible_loader as bl
 import plans
+import recordings
 import verses
 import versification
 from app_style import Bar, Combo, Swatch
 from notes import COLORS, verse_key
-from settings import LISTEN_SPEEDS, READING_SIZE, READING_SIZES
+from settings import DEFAULT_READER, LISTEN_SPEEDS, READING_SIZE, READING_SIZES, RECORDED_BIBLE, WINDOWS_VOICE
 from study_panel import StudyPanel
 
 TEXT_WIDTH = 640  # the widest a line of text of the usual size gets: longer ones are hard to follow
@@ -365,7 +366,8 @@ class ReaderView(QWidget):
         self.listen.setCheckable(True)
         self.listen.setMaximumHeight(32)
         self.listen.clicked.connect(lambda on: self.start_listening() if on else self.stop_listening())
-        self._speech = None  # made when Listen is first clicked
+        # Each made when it is first needed: Windows' voice, and the recordings. _voice is the one in use
+        self._speech = self._recording = self._voice = None
         self.translations.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
         self.translations.setMinimumContentsLength(20)
         top = Bar((self.previous, self.books, self.chapters, self.next, self.smaller, self.larger),
@@ -423,7 +425,11 @@ class ReaderView(QWidget):
         self.stop_button.clicked.connect(self.stop_listening)
         for button in (self.pause_button, self.stop_button):
             button.setAutoDefault(False)
-        self.listen_bar = Bar((self.listen_label,), (self.pause_button, self.stop_button))
+        self.person_button = QPushButton(tr("Hear a Person Read"))
+        self.person_button.setToolTip(bl.get_translation_name(RECORDED_BIBLE))
+        self.person_button.setAutoDefault(False)
+        self.person_button.clicked.connect(self._hear_person)
+        self.listen_bar = Bar((self.listen_label,), (self.person_button, self.pause_button, self.stop_button))
         self.listen_bar.hide()
         layout.addWidget(self.listen_bar)
         # Under a chapter that belongs to the reading plan
@@ -524,11 +530,63 @@ class ReaderView(QWidget):
 
     # ----- Reading aloud -----
 
-    def start_listening(self):
-        """Read aloud from the chosen verse, or from the top, to the end of the chapter."""
+    def start_listening(self, reader=None):
+        """Read aloud from the chosen verse, or from the top, to the end of the chapter. In the Bible that was
+        recorded a person reads, unless you chose Windows' voice."""
+        self.stop_listening()
         self.listen.setChecked(False)
         if self.book is None:
             return
+        rows = [(verse, text) for _, text, verse in verses.chapter_verses(self.translation, self.book, self.chapter)
+                if text.strip()]
+        if self.translation == RECORDED_BIBLE:
+            reader = reader or self._controller.settings.listen_reader or self._ask_reader()
+            if not reader:
+                return
+            if reader != WINDOWS_VOICE and self._start_recording(reader, rows):
+                return
+        self._start_speech(rows)
+
+    def _ask_reader(self):
+        """Once, before the first download."""
+        answer = self.window().ask(
+            "A person can read this Bible to you. Each chapter is downloaded from openbible.com when you first "
+            "listen to it (3 to 5 MB on average) and kept on this PC. You can change this in Settings.",
+            ("Hear a Person Read", "Use Windows' Voice"))
+        reader = (DEFAULT_READER, WINDOWS_VOICE, None)[answer]
+        if reader:
+            self._controller.set_listen_reader(reader)
+        return reader
+
+    def _start_recording(self, reader, rows):
+        chapter = (recordings.find(reader, self.book, self.chapter)
+                   or recordings.find(DEFAULT_READER, self.book, self.chapter))
+        if chapter is None or len(chapter.starts) != len(rows):
+            return False
+        parts = [(verse, start) for (verse, _), start in zip(rows, chapter.starts)
+                 if start is not None and (not self.chosen or verse >= self.chosen[0])]
+        if not self.chosen:
+            parts.insert(0, (None, 0.0))
+        if not parts:
+            return False
+        if self._recording is None:
+            from player import Recording
+            self._recording = Recording(self)
+            self._recording.reading.connect(self._on_reading)
+            self._recording.ended.connect(self._on_ended)
+            self._recording.failed.connect(self._no_recording)
+            self._recording.loading.connect(lambda percent: self.listen_label.setText(
+                f"{self._tr('Loading...')} {percent}%"))
+        self._begin(self._recording, [verse for verse, _ in parts])
+        self._recording.start(chapter, [start for _, start in parts], self._speed())
+        return True
+
+    def _no_recording(self):
+        """It could not be downloaded or played: Windows reads instead."""
+        self._controller.say(self._tr("The recording could not be loaded. Windows' voice reads instead."), self.window())
+        self.start_listening(WINDOWS_VOICE)
+
+    def _start_speech(self, rows):
         QApplication.setOverrideCursor(Qt.WaitCursor)  # finding the voices can take a second
         try:
             if self._speech is None:
@@ -546,15 +604,35 @@ class ReaderView(QWidget):
                                      "Windows' speech settings.", "Open Speech Settings"):
                 QDesktopServices.openUrl(QUrl("ms-settings:speech"))
             return
-        rows = [(verse, text) for _, text, verse in verses.chapter_verses(self.translation, self.book, self.chapter)
-                if text.strip() and (not self.chosen or verse >= self.chosen[0])]
+        rows = [(verse, text) for verse, text in rows if not self.chosen or verse >= self.chosen[0]]
         if not self.chosen:
             rows.insert(0, (None, f"{self.book} {self.chapter}"))
-        self._spoken_verses = [verse for verse, _ in rows]
+        self._begin(self._speech, [verse for verse, _ in rows])
+        self._speech.start([text for _, text in rows], self._speed())
+
+    def _begin(self, voice, spoken):
+        self._voice, self._spoken_verses = voice, spoken
         self.listen.setChecked(True)
         self.pause_button.setText(self._tr("Pause"))
+        self.person_button.setVisible(voice is self._speech and self.translation.startswith("en_"))
         self.listen_bar.show()
-        self._speech.start([text for _, text in rows], LISTEN_SPEEDS[self._controller.settings.listen_speed])
+
+    def _hear_person(self):
+        """From the verse Windows' voice has come to, in the Bible that was recorded."""
+        verse = self.text._spoken
+        reader = self._controller.settings.listen_reader
+        if reader == WINDOWS_VOICE:
+            reader = DEFAULT_READER
+            self._controller.set_listen_reader(reader)
+        self.stop_listening()
+        if verse is not None:
+            self.choose(verse, verse)
+        if self.translation != RECORDED_BIBLE:
+            self.change_translation(RECORDED_BIBLE)
+        self.start_listening()
+
+    def _speed(self):
+        return LISTEN_SPEEDS[self._controller.settings.listen_speed]
 
     def _on_reading(self, n):
         verse = self._spoken_verses[n]
@@ -562,15 +640,15 @@ class ReaderView(QWidget):
         self.text.follow(verse)
 
     def _pause(self):
-        if self._speech.paused:
-            self._speech.resume()
+        if self._voice.paused:
+            self._voice.resume()
         else:
-            self._speech.pause()
-        self.pause_button.setText(self._tr("Continue" if self._speech.paused else "Pause"))
+            self._voice.pause()
+        self.pause_button.setText(self._tr("Continue" if self._voice.paused else "Pause"))
 
     def stop_listening(self):
-        if self._speech is not None:
-            self._speech.stop()
+        if self._voice is not None:
+            self._voice.stop()
 
     def _on_ended(self):
         self.listen.setChecked(False)
@@ -578,8 +656,8 @@ class ReaderView(QWidget):
         self.text.follow(None)
 
     def set_listen_speed(self, speed):
-        if self._speech is not None:
-            self._speech.set_speed(LISTEN_SPEEDS[speed])
+        if self._voice is not None:
+            self._voice.set_speed(LISTEN_SPEEDS[speed])
 
     def _update_plan(self):
         """Under a chapter of today's reading: tick it off, then go on to the next."""

@@ -7,10 +7,11 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QFont, QDesktopServices, QIcon, QPixmap
 from PySide6.QtCore import Qt, QLocale, QSize, QTime, QUrl
 import paths
+import recordings
 import startup
 import themes
 from app_style import Combo, installed_fonts
-from settings import READING_SIZES
+from settings import DEFAULT_READER, READERS, READING_SIZES, WINDOWS_VOICE
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
 from bible_loader import get_available_translations
@@ -103,6 +104,8 @@ class SettingsWindow(QDialog):
         self.pages.setCurrentIndex(row)
         if PAGES[row][0] == "appearance":
             self._show_themes()
+        if PAGES[row][0] == "text":
+            self._show_recordings()
         if PAGES[row][0] == "about":
             self.stats.setText(self._controller.stats_text())
 
@@ -250,10 +253,37 @@ class SettingsWindow(QDialog):
         form.addRow(tr("Bible font"), self.reading_font)
         self.listen_speed = self._combo([(v, tr(label)) for v, label in SPEEDS], c.settings.listen_speed, c.set_listen_speed)
         form.addRow(tr("Listening speed"), self.listen_speed)
+        self.listen_reader = self._combo([*READERS.items(), (WINDOWS_VOICE, tr("Windows' voice"))],
+                                         c.settings.listen_reader or DEFAULT_READER, c.set_listen_reader)
+        form.addRow(tr("Read aloud by"), self.listen_reader)
+        note = _label(tr("These three people read the Berean Standard Bible. Each chapter is downloaded from openbible.com when "
+                         "you first listen to it, and kept on this PC. Windows' voice reads the other Bibles."))
+        note.setWordWrap(True)
+        form.addRow("", note)
+        self.recordings_size = QLabel()
+        self.delete_recordings = self._button(tr("Delete Recordings"), self._delete_recordings)
+        row = QHBoxLayout()
+        row.addWidget(self.delete_recordings)
+        row.addWidget(self.recordings_size)
+        row.addStretch(1)
+        form.addRow("", row)
         for combo in (self.card_font, self.reading_font):
             for i in range(1, combo.count()):
                 combo.setItemData(i, QFont(combo.itemData(i), 10), Qt.FontRole)
         layout.addLayout(form)
+
+    def reader_changed(self):
+        """Who reads aloud was chosen in the Bible window."""
+        self.listen_reader.setCurrentIndex(self.listen_reader.findData(self._controller.settings.listen_reader))
+
+    def _show_recordings(self):
+        size = recordings.size_kept()
+        self.recordings_size.setText(self.locale().formattedDataSize(size, 0, QLocale.DataSizeTraditionalFormat) if size else "")
+        self.delete_recordings.setEnabled(size > 0)
+
+    def _delete_recordings(self):
+        recordings.delete_kept()
+        self._show_recordings()
 
     def reading_changed(self):
         """The text size was changed in the Bible window."""

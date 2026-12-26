@@ -68,7 +68,7 @@ While an old copy is still running, a new one brings it forward instead of start
 
 - **Read the Bible**: double-click the widget to open its verse in the whole chapter. Pick any book and chapter in any of the 36 Bibles, turn pages with the arrows or Ctrl+Left and Ctrl+Right, go from verse to verse with Ctrl+Up and Ctrl+Down, and click a verse (Shift+click for several) to show it on the widget, add it to your favorites, copy it or save it as an image. Read Chapter opens the chapter of any verse in Find, Favorites, Notes and History
 - **Reading plans**: five to choose from: the Bible in a year, the Old and New Testament together in a year, the New Testament in 90 days, the four Gospels in 30 days, or Psalms and Proverbs in a month. The Plan tab shows each day's chapters, 9 to 14 minutes a day on average, and Mark as Read under a chapter ticks it off. Days are counted by what you read, not by the calendar, so a day you miss waits for you. Changing plans keeps your place in the old one, and only Start Over clears it. A second copy is kept in another folder, as for favorites. Chapters open in the Bible you last chose in the Read tab
-- **Listen**: have a chapter read aloud, from the verse you choose or from the top, with each verse marked as it is read. Pause, Stop, and four speeds in Settings. It uses the voices Windows has on your PC, so nothing you listen to is sent anywhere. If Windows has no voice for a Bible's language, the app says so and offers to open Windows' speech settings, where you may be able to add one
+- **Listen**: have a chapter read aloud, from the verse you choose or from the top, with each verse marked as it is read. Pause, Stop, and four speeds in Settings. In the Berean Standard Bible a real person reads to you: Bob Souer, Barry Hays or Jordan Scott Gilbert, all of them the whole Bible (choose in Settings → Text). The first time, the app asks. A chapter is downloaded when you first listen to it, 3 to 5 MB on average, and then kept on your PC, where Settings shows how much there is and can delete it. The other Bibles are read by the voices Windows has, which work offline; in the English ones, Hear a Person Read takes you to the same verse in the Berean Standard Bible. If Windows has no voice for a Bible's language, the app says so and offers to open Windows' speech settings, where you may be able to add one
 - **Text size and fonts**: nine sizes for the Bible text, with A− and A+, Ctrl+Plus, Ctrl+Minus, Ctrl+0 or Ctrl and the mouse wheel. The widget comes in Small, Normal, Large and Extra Large, and both can use another font. All of it is in Settings → Text
 - **Well-known verses**: let the widget choose from 640 well-known passages instead of the whole Bible (Settings → General → Verses from)
 - **Daily reminder**: a notification at a time you choose, with today's reading if you follow a plan, or else the verse on the widget. Click it to open it. Off unless you turn it on
@@ -109,7 +109,7 @@ While an old copy is still running, a new one brings it forward instead of start
 - **Right-click the widget** for quick actions: Back, Next Verse, Add to Favorites, Copy Verse, Save as Image, Read Chapter, Listen, Find a Verse..., Favorites & History..., Settings...
 - **Sharp tray icon**: the cross stays crisp at every display scale and stays visible on light taskbars (it follows the taskbar's own light or dark setting)
 - **Updates from inside the app**: choose Check for Updates in the tray menu, or let it check automatically (shortly after it starts, then once a day). In the downloaded app, one click installs the new version and restarts the widget; running from source opens the download page instead
-- **Works offline**: all Bible data is included. The only time it goes online is a quick update check on GitHub (shortly after it starts, then once a day) and downloading an update you accept. The check sends no personal data and can be turned off in Settings → Updates
+- **Works offline**: all Bible data is included. It goes online for a quick update check on GitHub (shortly after it starts, then once a day), to download an update you accept, and, if you chose to hear a person read, to get a chapter from openbible.com when you first listen to it. The check sends no personal data and can be turned off in Settings → Updates. As with any download, openbible.com sees your internet address and which chapter it is; Windows' voice reads without going online
 
 ## Requirements
 
@@ -158,6 +158,7 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `notes.py` | Notes and highlights |
 | `plans.py` / `plan_view.py` | Reading plans, and the Plan tab |
 | `speech.py` | Listen: reading aloud with Windows' voices |
+| `recordings.py` / `player.py` | Listen: the recordings of people reading, and playing them |
 | `well_known.py` | The well-known verses the widget can keep to |
 | `versification.py` / `crossrefs.py` | The same verse in Bibles that count differently; related verses |
 | `app_style.py` | How the app's windows look, light and dark |
@@ -174,18 +175,20 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `themes.py` | The themes: which picture is painted, and how it is kept readable |
 | `colors.py` | The widget's colors, and the contrast check |
 | `bibles/` | All 36 Bible JSON files, plus index.json (names, license, year and source of each) and book_names.json |
-| `study/` | How each Bible numbers its verses, the related verses and the length of each chapter, made by the scripts in `tools/`, and the list of well-known passages |
+| `study/` | How each Bible numbers its verses, the related verses, the length of each chapter and when each verse begins in the recordings, made by the scripts in `tools/`, and the list of well-known passages |
 | `screenshots/` | The pictures in this README (also in the download) |
 | `prayers/` | 6 prayers in all 36 translations (prayers.json) |
-| `licenses/` | License texts of the software the download is built with (Qt, PySide6, and the third-party code inside Qt; Python's is added by `build.py`) and of the CLDR language names |
+| `licenses/` | License texts of the software the download is built with (Qt, PySide6, FFmpeg, and the third-party code inside Qt; Python's is added by `build.py`) and of the CLDR language names |
 | `settings.json` | All your settings |
 | `favorites.json` / `notes.json` / `plan.json` / `history.json` | Your saved verses, your notes and highlights, how far you are in your reading plans, and recent verses |
+| `recordings/` | The chapters you listened to, read by a person. Can be deleted in Settings → Text |
 | `widget.log` / `update.log` | Error and status log / log of installed updates |
 | `crash.log` | Where a fatal error inside the app is written as it happens (copied into `widget.log` at the next start, then emptied) |
 | `widget.pid` | The running widget's process number, and when it was last seen running (every 10 minutes) |
 
 ## Known Issues
 
+- **Four chapters in another voice**: four of Jordan Scott Gilbert's files hold another chapter than they should (Judges 17, 2 Samuel 7, 2 Chronicles 16 and Luke 14), so Barry Hays reads those. Gilbert leaves out four verses, and Bob Souer read an earlier edition, so a few words differ from the text.
 - **SmartScreen warning on first run**: the app is not code-signed, so Windows may show "Windows protected your PC". Choose More info, then Run anyway.
 
 ## How It Works

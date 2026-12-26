@@ -3,9 +3,12 @@
 Used to prove a build works on its own. Settings go to a temp folder, so the user's files are
 never touched. Exit code 0 when every check passes."""
 
+import io
 import os
 import sys
 import json
+import time
+import wave
 import shutil
 import tempfile
 import traceback
@@ -107,6 +110,38 @@ def run():
         speech.Speech().find_voice("en")
         return all(speech.QTextToSpeech(name).engine() == name for name in speech.ENGINES)
     check("reading aloud: Windows' voices can be asked for", speech_loads)
+
+    def listened(data, done):
+        """Play a sound from memory, silently, until done(player) or 10 seconds have passed."""
+        from PySide6.QtCore import QBuffer, QUrl
+        from PySide6.QtMultimedia import QMediaPlayer
+        player, sound = QMediaPlayer(), QBuffer()
+        sound.setData(data)
+        sound.open(QBuffer.ReadOnly)
+        player.setSourceDevice(sound, QUrl("sound"))
+        player.play()
+        end = time.monotonic() + 10
+        while not done(player) and time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.005)
+        found = done(player)
+        player.stop()
+        player.setSource(QUrl())
+        return found
+
+    def recordings_play():
+        import player  # noqa: F401  (its parts are in the build)
+        import recordings
+        from PySide6.QtMultimedia import QMediaPlayer
+        sound = io.BytesIO()
+        with wave.open(sound, "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(8000)
+            f.writeframes(bytes(16000))  # a second of silence
+        return (all(recordings.find(reader, "Revelation", 22) for reader in settings.READERS) and QMediaPlayer().pitchCompensation()
+                and listened(sound.getvalue(), lambda p: p.position() > 300))
+    check("the recordings for Listen can be played", recordings_play)
     check("settings are saved", lambda: (c.settings.save(), os.path.isfile(os.path.join(tmp, "settings.json")))[1])
     check("history records verses", lambda: len(c.history.entries) >= 1)
 
@@ -170,6 +205,24 @@ def run():
             network_result.extend(outcome)
             return bool(outcome) and not outcome[0].startswith("failed")
         check("update check over HTTPS", https_update_check)
+
+        def recordings_there():
+            # Of each reader the shortest chapter, from the web: still the file whose verses were timed
+            import recordings
+            from PySide6.QtCore import QEventLoop, QUrl
+            from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
+            for reader in settings.READERS:
+                chapter = recordings.find(reader, "Psalms", 117)
+                reply = QEventLoop()
+                net = QNetworkAccessManager()
+                got = net.get(QNetworkRequest(QUrl(chapter.url)))
+                got.finished.connect(reply.quit)
+                reply.exec()
+                data = bytes(got.readAll())
+                if not chapter.is_right(data) or not listened(data, lambda p: p.position() > 300):
+                    return False
+            return True
+        check("each reader's recordings are there, and play", recordings_there)
 
     failed = [c for c in checks if not c["ok"]]
     report = {"version": VERSION, "frozen": paths.FROZEN, "python": sys.version.split()[0],

@@ -6,7 +6,7 @@ import os
 EXCLUDES = [
     "tkinter", "unittest", "pydoc", "numpy",
     "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets", "PySide6.QtWebEngineCore",
-    "PySide6.QtWebEngineWidgets", "PySide6.QtWebChannel", "PySide6.QtMultimedia", "PySide6.QtPdf",
+    "PySide6.QtWebEngineWidgets", "PySide6.QtWebChannel", "PySide6.QtMultimediaWidgets", "PySide6.QtPdf",
     "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.Qt3DCore", "PySide6.QtOpenGL",
     "PySide6.QtOpenGLWidgets", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtSvg", "PySide6.QtSvgWidgets",
     "PySide6.QtBluetooth", "PySide6.QtPositioning", "PySide6.QtSerialPort", "PySide6.QtDesigner",
@@ -26,6 +26,8 @@ UNUSED_BINARIES = ("opengl32sw", "qtvirtualkeyboard", "qt6virtualkeyboard", "qt6
                    "qtiff", "qgif", "qico", "qicns", "qtga", "qwbmp",
                    # TLS through Windows' own schannel only; the app never asks for network status
                    "qtexttospeech_mock",  # a silent voice for tests
+                   # The recordings play with Qt's FFmpeg: Windows' own way raises the voice at higher speeds
+                   "windowsmediaplugin", "qt6multimediaquick", "multimediawidgets",
                    "qcertonlybackend", "qnetworklistmanager",
                    # Windows 10 and 11 have the C runtime built in. PyInstaller adds a copy only when
                    # some program on PATH happens to carry one, so builds would differ between shells
@@ -35,7 +37,7 @@ a = Analysis(
     ["widget_window.py"],
     pathex=["."],
     hiddenimports=["selftest", "share_image", "backgrounds", "settings_window", "update_window", "verses_window",
-                   "speech"],
+                   "speech", "player"],
     excludes=EXCLUDES,
     noarchive=False,
 )

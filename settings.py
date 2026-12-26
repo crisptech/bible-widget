@@ -21,6 +21,10 @@ THEMES = (PLAIN, "starry_night", "aurora", "sunrise", "ocean", "heavenly_light",
 CARD_SIZES = {"small": 0.8, "normal": 1.0, "large": 1.25, "extra": 1.5}  # the widget, and the text in it
 READING_SIZES = (9, 10, 11, 13, 15, 18, 21, 25, 30)  # points, in the Bible window
 LISTEN_SPEEDS = {"slow": 0.8, "normal": 1.0, "fast": 1.25, "faster": 1.5}  # how fast it is read aloud
+READERS = {"hays": "Barry Hays", "souer": "Bob Souer", "gilbert": "Jordan Scott Gilbert"}  # recorded, a person each
+DEFAULT_READER = "hays"
+WINDOWS_VOICE = "windows"
+RECORDED_BIBLE = "en_bsb"  # the one they read
 READING_SIZE = 13
 THEME_CHANGES = ("daily", "verse", "same")  # when a painted theme gets a new picture
 
@@ -75,6 +79,7 @@ FIELDS = {
     "reading_font": ("", _is_font),
     "reading_size": (READING_SIZE, lambda v: type(v) is int and v in READING_SIZES),
     "listen_speed": ("normal", lambda v: v in LISTEN_SPEEDS),
+    "listen_reader": ("", lambda v: v in ("", WINDOWS_VOICE, *READERS)),  # "": not chosen yet, so Listen asks
     "study_panel": (True, lambda v: isinstance(v, bool)),  # shown beside the text in the Read tab
     "compare": (["en_bsb", "en_kjv"], _is_names),  # the Bibles to compare with
     "windows": ({}, _is_places),  # where each window was closed: {window: [x, y, width, height]}

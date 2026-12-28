@@ -25,16 +25,17 @@ log = logging.getLogger("bible_widget")
 
 ROLE = Qt.UserRole  # each row carries (ref, text, translation)
 KEY_ROLE = Qt.UserRole + 2  # in the Notes tab: what the note is kept under
-MARKED_ROLE = Qt.UserRole + 1  # the verse as HTML with the searched words marked
 
 
 class MarkedTextDelegate(QStyledItemDelegate):
-    """Draws a cell's MARKED_ROLE HTML (search matches in bold, in the link colour)."""
+    """Draws a verse with the words of `query` in bold, in the link colour. They are looked for as a
+    row is drawn: a common word has thousands of rows, and only those in view need it."""
+    query = None
 
     def paint(self, painter, option, index):
-        marked = index.data(MARKED_ROLE)
-        if not marked:
+        if not self.query:
             return super().paint(painter, option, index)
+        marked = _marked_html(self.query, index.data(Qt.DisplayRole) or "")
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         opt.text = ""
@@ -121,12 +122,25 @@ class VersesWindow(QWidget):
         self.tabs.addTab(self._build_list("favorites"), tr("Favorites"))
         self.tabs.addTab(self._build_list("notes"), tr("Notes"))
         self.tabs.addTab(self._build_list("history"), tr("History"))
+        # Beside the tabs, so it is there while reading too. The Find tab has its own
+        self.quick = QLineEdit()
+        self.quick.setPlaceholderText(tr("Search"))
+        self.quick.setAccessibleName(tr("Search"))
+        self.quick.setToolTip(tr("Type a reference (John 3:16) or words"))
+        self.quick.setClearButtonEnabled(True)
+        self.quick.setFixedWidth(190)
+        self.quick.returnPressed.connect(self._quick_search)
+        corner = QWidget()  # the tabs ask it how wide it is, and a bare box answers without its fixed width
+        QHBoxLayout(corner).addWidget(self.quick)
+        corner.layout().setContentsMargins(0, 0, 0, 2)
+        self.tabs.setCornerWidget(corner, Qt.TopRightCorner)
         self.tabs.currentChanged.connect(self._on_tab)
         QShortcut(QKeySequence.Find, self, lambda: self.show_tab("find"))  # Ctrl+F
         self.refresh()
 
     def _on_tab(self, index):
         self.reader.panel.save_note()
+        self.quick.setVisible(self.TABS[index] != "find")
         if self.TABS[index] == "read":
             self._open_reader()
         elif self.TABS[index] == "plan":
@@ -152,7 +166,8 @@ class VersesWindow(QWidget):
         # Activated = double-click or Enter on a row
         tree.itemActivated.connect(lambda item, _: self._read(item) if kind == "notes" else self._show(item))
         tree.currentItemChanged.connect(lambda *_: self._update_favorite_buttons())
-        tree.setItemDelegateForColumn(1, MarkedTextDelegate(tree))
+        tree.marker = MarkedTextDelegate(tree)
+        tree.setItemDelegateForColumn(1, tree.marker)
         tree.setContextMenuPolicy(Qt.CustomContextMenu)
         tree.customContextMenuRequested.connect(lambda pos: self._row_menu(tree, kind, pos))
         QShortcut(QKeySequence.Copy, tree, lambda: self._copy(tree.currentItem()), context=Qt.WidgetShortcut)
@@ -204,17 +219,17 @@ class VersesWindow(QWidget):
         current = tree.currentItem()
         keep = (current.data(0, ROLE)[0], current.data(0, ROLE)[2]) if current is not None else None
         tree.clear()
-        selected = None
+        tree.marker.query = query
+        selected, items = None, []
         for ref, text, abbr in rows:
             flat = " ".join(text.split())
             item = QTreeWidgetItem([ref, flat, get_short_name(abbr)])
             item.setToolTip(1, text)
             item.setData(0, ROLE, (ref, text, abbr))
-            if query:
-                item.setData(1, MARKED_ROLE, _marked_html(query, flat))
-            tree.addTopLevelItem(item)
+            items.append(item)
             if keep == (ref, abbr) and selected is None:
                 selected = item
+        tree.addTopLevelItems(items)
         if selected is None and rows:
             selected = tree.topLevelItem(0)
         if selected is not None:
@@ -332,6 +347,24 @@ class VersesWindow(QWidget):
         if item is not None:
             self.show_tab("read", item.data(0, ROLE))
 
+    def _quick_search(self):
+        """The box beside the tabs: a reference opens in the Read tab, words are searched for in Find,
+        both in the Bible being read."""
+        text = self.quick.text().strip()
+        if not text:
+            return
+        abbr = self.reader.translation or self.translation.currentData()
+        found = verses.parse_reference(text, abbr)
+        self.quick.clear()
+        if found is not None:
+            self.reader.go(abbr, *found)
+            self.show_tab("read")
+            return
+        self.translation.setCurrentIndex(self.translation.findData(abbr))
+        self.query.setText(text)
+        self.show_tab("find")
+        self.search()
+
     def search(self):
         text = self.query.text().strip()
         if not text:
@@ -339,7 +372,7 @@ class VersesWindow(QWidget):
         abbr = self.translation.currentData()
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            kind, results, passage = verses.find(text, abbr, fits=self._controller.card.fits, limit=200)
+            kind, results, passage = verses.find(text, abbr, fits=self._controller.card.fits)
         except Exception:
             # Measuring passages puts trial text on the widget: put its own passage back
             log.exception("Find failed for %r", text)
@@ -352,8 +385,6 @@ class VersesWindow(QWidget):
                    query=text if kind == "words" else None)
         if not results:
             self.find_status.setText(self._tr("No verses found"))
-        elif kind == "words" and len(results) >= 200:
-            self.find_status.setText(self._tr("Showing the first {n} verses").format(n=len(results)))
         else:
             self.find_status.setText(self._tr("1 verse found") if len(results) == 1
                                      else self._tr("{n} verses found").format(n=len(results)))

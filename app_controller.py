@@ -314,6 +314,13 @@ class AppController(QObject):
         if self._settings_window is not None:
             self._settings_window.reader_changed()
 
+    def delete_recordings(self):
+        """The downloaded chapters, also the one that is being read."""
+        import recordings
+        if self._verses_window is not None:
+            self._verses_window.reader.stop_listening()
+        recordings.delete_kept()
+
     def listen(self, passage):
         """Read aloud from this verse on, in the Bible window."""
         self.open_verses("read", passage)

@@ -461,7 +461,7 @@ shown = w.card.ref_label.text()
 real_find = vs.find
 
 
-def failing_find(text, abbr, fits=None, limit=200):
+def failing_find(text, abbr, fits=None):
     fits("Trial 1:1", "trial text that must not stay")
     raise RuntimeError("test")
 

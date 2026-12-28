@@ -374,8 +374,8 @@ def _search_rows(translation):
     return _SEARCH_CACHE[translation]
 
 
-def search_words(query, translation, limit=200):
-    """Verses containing every word of the query (case and accents ignored).
+def search_words(query, translation):
+    """Every verse containing every word of the query (case and accents ignored).
     Words match at the start of a word, so 'love' finds 'loved'; Chinese, Japanese and
     Korean words match anywhere. Returns [(reference, text)] in Bible order."""
     patterns = _search_patterns(query)
@@ -387,8 +387,6 @@ def search_words(query, translation, limit=200):
         if all(p.search(folded) for p in patterns):
             text = bl._clean_text(bible[book][chapter][str(v)], translation)
             results.append((bl._format_reference(book, chapter, v, v), text))
-            if len(results) >= limit:
-                break
     return results
 
 
@@ -465,7 +463,7 @@ def match_spans(query, text):
     return merged
 
 
-def find(query, translation, fits=None, limit=200):
+def find(query, translation, fits=None):
     """A reference if the query looks like one, otherwise a word search.
     Returns (kind, results, passage):
     - 'reference': results is every verse of the chapter, as [(reference, text, verse)], and
@@ -476,7 +474,7 @@ def find(query, translation, fits=None, limit=200):
         book, chapter, start, end = parsed
         ref, text = get_passage(translation, book, chapter, start, end, fits=fits)
         return "reference", chapter_verses(translation, book, chapter), (ref, text, start, end)
-    return "words", [(ref, text, None) for ref, text in search_words(query, translation, limit)], None
+    return "words", [(ref, text, None) for ref, text in search_words(query, translation)], None
 
 
 class VerseList:

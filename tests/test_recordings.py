@@ -1,12 +1,10 @@
 """Listen with a person's voice: which file and when each verse begins, the download, playing it, and what
 happens when it can't be had. The recordings here are silence, and come from a server in the test."""
 import hashlib
-import io
 import os
 import re
 import sys
 import time
-import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -69,11 +67,8 @@ R.check("the King James without a chapter: there is none, and none by the reader
 R.check("a reader of another Bible", recordings.find("en_kjv", "Jude", 1, "souer").reader == "armenta")
 
 # ----- A server with a silent chapter: 6 seconds, a verse in every second or two -----
-sound = io.BytesIO()
-with wave.open(sound, "wb") as f:
-    f.setnchannels(1); f.setsampwidth(2); f.setframerate(8000)
-    f.writeframes(bytes(2 * 8000 * 6))
-SILENCE = sound.getvalue()
+FRAME = b"\xff\xf3\x80\xc0" + bytes(204)  # MP3 as LibriVox has it: 22,050 Hz, 576 samples in a frame
+SILENCE = FRAME * (6 * 22050 // 576)
 asked, answer = [], [200, SILENCE, 0]
 
 
@@ -161,19 +156,60 @@ reader.choose(None, None)
 w.set_listen_speed("faster"); heard.clear(); reader.listen.click()
 until(lambda: heard); began = time.monotonic()
 until(lambda: 2 in heard); took = time.monotonic() - began
-R.check("faster, verse 2 comes sooner", 1.4 < took < 2.7, took)
+R.check("faster, verse 2 comes sooner (after a second of silence)", 2.4 < took < 3.5, took)
 w.set_listen_speed("slow")
 R.check("a new speed at once", abs(reader._recording._player.playbackRate() - 0.8) < 0.001)
 R.check("and the voice keeps its pitch", reader._recording._player.pitchCompensation())
 reader.pause_button.click()
 until(lambda: False, 0.3); at = reader._recording._player.position()
 until(lambda: False, 0.6)
+playing = os.path.join(TMP, "recordings", "playing.mp3")
+R.check("the sound comes from a file: a buffer made in Python could freeze the app", reader._recording._player.sourceDevice() is None
+        and os.path.samefile(reader._recording._player.source().toLocalFile(), playing))
 R.check("Pause", reader._recording._player.position() == at and reader.pause_button.text() == "Continue")
 reader.pause_button.click()
 R.check("Continue", until(lambda: reader._recording._player.position() > at) and reader.pause_button.text() == "Pause")
 reader.stop_button.click()
 R.check("Stop", not reader._recording.playing and reader._recording._player is None and not bar() and reader.text._spoken is None)
+R.check("the file it played from is gone again, the chapter is kept", os.path.exists(file) and not os.path.exists(playing))
 w.set_listen_speed("normal")
+
+# ----- Silence first: Qt loses the beginning of what it plays -----
+import player
+for name, head, samples, info, extra in (("LibriVox", b"\xff\xf3\x80\xc0", 576, 9, 0), ("openbible.com", b"\xff\xfb\x80\x00", 1152, 32, 1105)):
+    rate = 22050 if samples == 576 else 44100
+    size = player._frame_size(head, 0)
+    begins = b"\x12\x80" if samples == 1152 else b"\x12\x00"  # each frame's sound begins in the frame before it
+    chapter = [head + begins + (n + 300).to_bytes(2, "big") * ((size - 6) // 2) + bytes(size % 2) for n in range(400)]
+    front = b"ID3\x04\0\0\0\0\0\x05hello" + head + bytes(info) + b"Info" + bytes(size - info - 8) if extra else b""
+    for start in (0.0, 0.01, 3.0, 7.7):
+        out, earlier = player.with_lead(front + b"".join(chapter), start, 1.0)
+        frames = [out[at:at + size] for at in range(0, len(out), size)][1:]  # after the one that says how many
+        silent = next(n for n, frame in enumerate(frames) if frame in chapter)
+        first = chapter.index(frames[silent])
+        at = (first * samples - extra) / rate
+        R.check(f"{name} from {start} s: the sound from there on, untouched", frames[silent:] == chapter[first:]
+                and at <= start < at + samples / rate, (first, at))
+        R.check(f"{name} from {start} s: after a second of silence", abs(silent * samples / rate - 1) < 0.03
+                and all(frame[:2] == head[:2] and not any(frame[6:4 + info]) for frame in frames[:silent]), silent)
+        R.check(f"{name} from {start} s: each verse is marked in time", abs(earlier - (at - silent * samples / rate)) < 1e-6, earlier)
+        R.check(f"{name} from {start} s: the bytes the first sound begins in are there", first == 0
+                or frames[silent - 1][4 + info:] == chapter[first - 1][4 + info:])
+# As openbible.com has them: loud moments have larger frames than quiet ones. Without being told, Qt takes them all to
+# be as large as the first, and stops counting before the end: the last verses are not marked
+small, large = (head + bytes(player._frame_size(head, 0) - 4) for head in (b"\xff\xfb\x40\xc0", b"\xff\xfb\xa0\xc0"))
+out, earlier = player.with_lead(large * 50 + small * 350, 0.0, 1.0)
+open(os.path.join(TMP, "uneven.mp3"), "wb").write(out)
+from PySide6.QtCore import QUrl
+p = player.QMediaPlayer(); p.setSource(QUrl.fromLocalFile(os.path.join(TMP, "uneven.mp3"))); until(lambda: p.duration() > 0, 10)
+R.check("its length is known to the tenth of a second", abs(p.duration() / 1000 - (400 * 1152 / 44100 - earlier)) < 0.1,
+        (p.duration() / 1000, 400 * 1152 / 44100 - earlier))
+p.setSource(QUrl())
+try:
+    player.with_lead(b"<html>" * 100, 0, 1)
+    R.check("no sound in it: refused", False)
+except ValueError:
+    R.check("no sound in it: refused", True)
 
 # ----- A file that is damaged, and one that can't be had -----
 open(file, "wb").write(b"x" * len(SILENCE)); heard.clear()
@@ -189,6 +225,13 @@ for name, reply in (("another recording than the one timed", [200, SILENCE[:-2] 
             and "could not be loaded" in said[0] and not os.path.exists(file) and not reader._recording.playing, (said, spoke))
     answer[:] = [200, SILENCE, 0]
     recordings.Chapter(settings.DEFAULT_READER, f"BSB_19_Psa_117.mp3 {len(SILENCE)} {SHA} 10").save(SILENCE)
+os.remove(file); said.clear(); spoke.clear()
+makedirs, os.makedirs = os.makedirs, lambda *a, **k: (_ for _ in ()).throw(OSError("no room"))
+reader.listen.click()
+R.check("no room to keep it: it says so, and Windows' voice reads", until(lambda: spoke) and spoke == [[1, 2]] and len(said) == 1
+        and not reader._recording.playing, (said, spoke))
+os.makedirs = makedirs
+recordings.Chapter(settings.DEFAULT_READER, f"BSB_19_Psa_117.mp3 {len(SILENCE)} {SHA} 10").save(SILENCE)
 R.check("your choice of reader stays", w.settings.listen_reader == settings.DEFAULT_READER)
 
 # ----- Stopped, or paused, while it loads -----
@@ -241,15 +284,24 @@ w.open_settings("text")
 sw = w._settings_window
 R.check("the readers in Settings", [sw.listen_reader.itemText(i) for i in range(sw.listen_reader.count())]
         == [*settings.READERS.values(), "Windows' voice"] and sw.listen_reader.currentData() == settings.DEFAULT_READER)
-R.check("how much is kept", sw.delete_recordings.isEnabled() and "188" in sw.recordings_size.text(), sw.recordings_size.text())
+R.check("how much is kept", sw.delete_recordings.isEnabled() and "93 kB" in sw.recordings_size.text(), sw.recordings_size.text())
 mine = os.path.join(TMP, "recordings", "souer", "my notes.txt")
 os.makedirs(os.path.dirname(mine), exist_ok=True); open(mine, "w").write("mine")
+reader.change_translation(BSB); reader.go(BSB, "Psalms", 117); reader.listen.click(); until(lambda: reader._recording._at == 1)
 sw.delete_recordings.click()
+R.check("deleting them stops the one being read", not reader._recording.playing and not bar())
 R.check("they can be deleted, and nothing else is", recordings.size_kept() == 0 and not os.path.exists(file) and os.path.exists(mine)
         and not sw.delete_recordings.isEnabled() and sw.recordings_size.text() == "")
 sw.listen_reader.setCurrentIndex(1); sw.listen_reader.activated.emit(1)
 R.check("another reader is saved", w.settings.listen_reader == list(settings.READERS)[1])
 sw.close()
+
+# ----- Started and stopped again and again: it never waits for itself -----
+reader.change_translation(BSB); reader.go(BSB, "Psalms", 117)
+recordings.Chapter(settings.DEFAULT_READER, f"BSB_19_Psa_117.mp3 {len(SILENCE)} {SHA} 10").save(SILENCE)
+for i in range(60):
+    reader.listen.click(); until(lambda: False, i % 6 * 0.01); reader.stop_button.click()
+R.check("started and stopped 60 times", not reader._recording.playing and not bar())
 
 # ----- Closing the window -----
 reader.change_translation(BSB); reader.go(BSB, "Psalms", 117); reader.listen.click(); until(lambda: reader._recording._at == 0)

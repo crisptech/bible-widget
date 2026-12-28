@@ -7,10 +7,12 @@ import sys
 import shutil
 import atexit
 import tempfile
+import faulthandler
 
 # The code under test: this checkout, or another copy named in BIBLE_WIDGET_TEST_APP
 ROOT = os.environ.get("BIBLE_WIDGET_TEST_APP") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="bw-tests-")
+faulthandler.dump_traceback_later(240, exit=True)  # a test that hangs says where, and fails
 
 
 def _cleanup():

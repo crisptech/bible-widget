@@ -285,7 +285,7 @@ class SettingsWindow(QDialog):
         self.delete_recordings.setEnabled(size > 0)
 
     def _delete_recordings(self):
-        recordings.delete_kept()
+        self._controller.delete_recordings()
         self._show_recordings()
 
     def reading_changed(self):

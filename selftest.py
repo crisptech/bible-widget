@@ -112,13 +112,14 @@ def run():
     check("reading aloud: Windows' voices can be asked for", speech_loads)
 
     def listened(data, done):
-        """Play a sound from memory, silently, until done(player) or 10 seconds have passed."""
-        from PySide6.QtCore import QBuffer, QUrl
+        """Play a sound, silently, until done(player) or 10 seconds have passed. From a file: see player.py."""
+        from PySide6.QtCore import QUrl
         from PySide6.QtMultimedia import QMediaPlayer
-        player, sound = QMediaPlayer(), QBuffer()
-        sound.setData(data)
-        sound.open(QBuffer.ReadOnly)
-        player.setSourceDevice(sound, QUrl("sound"))
+        path = os.path.join(tmp, "sound")
+        with open(path, "wb") as f:
+            f.write(data)
+        player = QMediaPlayer()
+        player.setSource(QUrl.fromLocalFile(path))
         player.play()
         end = time.monotonic() + 10
         while not done(player) and time.monotonic() < end:

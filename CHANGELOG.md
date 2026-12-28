@@ -1,6 +1,6 @@
 # Changelog
 
-## v3.2.0 (2026-12-26)
+## v3.2.0 (2026-12-27)
 
 ### Added
 - **Listen to a real person**: people instead of a computer voice now read four of the English Bibles. Each verse is still marked as it is read, you can start from any verse, and the four speeds keep the voice natural.
@@ -10,8 +10,10 @@
   - Berean Standard Bible: Barry Hays, Bob Souer or Jordan Scott Gilbert, as you choose in Settings → Text
 - The app asks before the first download. A chapter comes from openbible.com or archive.org when you first listen to it (2 to 5 MB on average) and is then kept on your PC. Settings shows how much is kept, and can delete it.
 - **Hear a Person Read**: while Windows' voice reads another English Bible, this button takes you to the same verse in one that a person reads.
+- **Search while you read**: a search box beside the tabs of the Bible window. Type words to find every verse that has them in the Bible you are reading, or a reference to go there.
 
 ### Changed
+- A search for words lists every verse. It stopped at the first 200, so "love" in Basic English ended at Song of Solomon and left out the whole New Testament.
 - The right-click menus are rounded and in Windows' own colors again, as they were before 3.0.0.
 - If a recording can't be loaded, for example without internet, the app says so and Windows' voice reads instead.
 - Uninstalling also deletes the downloaded recordings.
@@ -23,11 +25,13 @@
 ### Proof
 - **The right verse is marked**: verses picked at random were cut out of the recordings and written down by a second speech program. In the Berean Standard Bible 166 of 167 were exactly where the app says; in the three new recordings 350 of 360 matched word for word or nearly so. The other ten are in the right place too: they have names the program could not spell, or a psalm title that tripped it up.
 - **Nearly every verse has its time**: all 31,086 with Barry Hays and Bob Souer and all 31,098 in the World English Bible. About 80 verses that the King James and Basic English readers skipped or moved are not marked, and four with Gilbert.
-- **Quick to start**: a chapter usually began 1 to 3 s after the click, download included; archive.org now and then took longer, up to 16 s. Each verse was marked within 0.25 s of its time at slow, normal and very fast speed.
+- **The first word is heard**: every start has a second of silence first, which also gives headphones time to wake up. The sound was recorded as it left the app, from 24 places picked at random: nothing was cut off (without the silence, 8 of the 24 were).
+- **Quick to start**: a chapter usually began 2 to 4 s after the click, that second and the download included; archive.org now and then took longer, up to 16 s. Each verse was marked within 0.25 s of its time at slow, normal and very fast speed.
+- **Every verse is found**: "love" in Basic English lists 572 verses instead of 200. The commonest word, "the", lists all 27,459 of its verses in the King James in about a third of a second.
 - **Nothing slower**: the widget starts in 0.33 s, as 3.1.0 does, and uses 40.1 MB of its own memory (3.1.0: 40.6 MB), with no measurable processor time while it sits there.
-- **Size**: the download is 81.2 MB (was 72.4 MB) and the installer 60.8 MB (was 54.2 MB). That is the sound decoder, which keeps the voice natural at every speed.
+- **Size**: the download is 81.3 MB (was 72.4 MB) and the installer 60.8 MB (was 54.2 MB). That is the sound decoder, which keeps the voice natural at every speed.
 - **Updating** works from 2.1.0, 2.2.0, 2.3.0, 2.3.1, 2.4.0, 3.0.0 and 3.1.0 with your files unchanged, and all 15 update scenarios pass.
-- 1,271 checks in the test suite pass (1,205 in the last version), 0 fail.
+- 1,328 checks in the test suite pass (1,205 in the last version), 0 fail.
 
 ## v3.1.0 (2026-12-25)
 

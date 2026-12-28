@@ -116,10 +116,10 @@ WIDE = [
 ]
 for q, t, want in WIDE:
     check(f"full-width {q!r} [{t}]", vs.parse_reference(q, t), want)
-kind, res, passage = vs.find("ヱホバ", "ja_bungo", limit=100000)
-check("Japanese words are still a word search", (kind, len(res)), ("words", len(vs.search_words("ヱホバ", "ja_bungo", 100000))))
-check("full-width letters still find words", len(vs.search_words("ＬＯＶＥ", "en_kjv", 100000)),
-      len(vs.search_words("love", "en_kjv", 100000)))
+kind, res, passage = vs.find("ヱホバ", "ja_bungo")
+check("Japanese words are still a word search", (kind, len(res)), ("words", len(vs.search_words("ヱホバ", "ja_bungo"))))
+check("full-width letters still find words", len(vs.search_words("ＬＯＶＥ", "en_kjv")),
+      len(vs.search_words("love", "en_kjv")))
 
 # Passage text for a parsed reference
 ref, text = vs.get_passage("en_kjv", "John", 3, 16, 16)
@@ -144,18 +144,18 @@ check("find words hit 1 Cor 13:13", any(r[0] == "1 Corinthians 13:13" for r in r
 t0 = time.perf_counter(); r1 = vs.search_words("faith hope charity", "en_kjv"); first_ms = (time.perf_counter() - t0) * 1000
 times = []
 for q in ("faith hope charity", "love", "shepherd", "living water", "jesus wept"):
-    t0 = time.perf_counter(); n = len(vs.search_words(q, "en_kjv", limit=10000)); times.append(((time.perf_counter() - t0) * 1000, q, n))
+    t0 = time.perf_counter(); n = len(vs.search_words(q, "en_kjv")); times.append(((time.perf_counter() - t0) * 1000, q, n))
 check("'love' prefix matches 'loved' in John 3:16",
       any(r == "John 3:16" for r, _ in vs.search_words("loved world", "en_kjv")), True)
 check("accent-insensitive search (corazon)", len(vs.search_words("corazon", "es_rvr")) > 0, True)
 check("Japanese substring search", len(vs.search_words("愛", "ja_bungo")) > 0, True)
 check("empty search", vs.search_words("   ", "en_kjv"), [])
 # Indic scripts keep their virama and vowel signs when matching: they change the word
-param = vs.search_words("परम", "hi_irv", 100000)
+param = vs.search_words("परम", "hi_irv")
 check("Hindi: param does not also find prem", sum("परम" not in t for _, t in param), 0)
-check("Hindi: prem is found", len(vs.search_words("प्रेम", "hi_irv", 100000)) > 300, True)
-check("Tamil: a misspelling finds nothing", len(vs.search_words("அனபு", "ta_irv", 100000)), 0)
-check("Tamil: the word is found", len(vs.search_words("அன்பு", "ta_irv", 100000)) > 50, True)
+check("Hindi: prem is found", len(vs.search_words("प्रेम", "hi_irv")) > 300, True)
+check("Tamil: a misspelling finds nothing", len(vs.search_words("அனபு", "ta_irv")), 0)
+check("Tamil: the word is found", len(vs.search_words("அன்பு", "ta_irv")) > 50, True)
 check("Hindi highlight keeps the letter whole", vs.match_spans("प्रे", "उसने प्रेम रखा"), [(5, 9)])
 # A vowel sign or virama is part of the word, so the letter after it is not a word start
 def starts_a_word(word, text):
@@ -165,14 +165,14 @@ def starts_a_word(word, text):
 
 
 for abbr, word in (("hi_irv", "रेम"), ("hi_irv", "र"), ("ta_irv", "பு"), ("ta_irv", "ம")):
-    found = vs.search_words(word, abbr, 100000)
+    found = vs.search_words(word, abbr)
     check(f"{abbr}: {word} only matches at a word start", sum(not starts_a_word(word, t) for _, t in found), 0)
 check("Hindi: रेम is not highlighted inside प्रेम", vs.match_spans("रेम", "उसने प्रेम रखा"), [])
 check("Tamil: பு is not highlighted inside அன்பு", vs.match_spans("பு", "அன்பு பும"), [(6, 8)])
 check("Hindi: a letter after a zero-width joiner is mid-word", vs.match_spans("ष", "क्\u200dष ष"), [(5, 6)])
-check("accents still ignored: eternel finds Éternel", len(vs.search_words("eternel", "fr_lsg", 100000)) > 1000, True)
-check("Hebrew finds a word", len(vs.search_words("אהב", "he_delitzsch", 100000)) > 0, True)
-check("Japanese finds a word mid-sentence", len(vs.search_words("ヱホバ", "ja_bungo", 100000)) > 1000, True)
+check("accents still ignored: eternel finds Éternel", len(vs.search_words("eternel", "fr_lsg")) > 1000, True)
+check("Hebrew finds a word", len(vs.search_words("אהב", "he_delitzsch")) > 0, True)
+check("Japanese finds a word mid-sentence", len(vs.search_words("ヱホバ", "ja_bungo")) > 1000, True)
 
 # Stores in a temp folder
 d = tempfile.mkdtemp(dir=TMP)
@@ -252,9 +252,9 @@ check("a broken Bible file is read once", calls, ["xx_broken"])
 check("the book name index is built once", vs._book_index() is vs._book_index(), True)
 
 # Japanese voicing marks spell a different sound (ガ ga, カ ka), so they count in a search
-ga, ka = (len(vs.search_words(q, "ja_bungo", limit=10 ** 6)) for q in ("ガ", "カ"))
+ga, ka = (len(vs.search_words(q, "ja_bungo")) for q in ("ガ", "カ"))
 R.check("ガ and カ are different letters in a search", ga != ka and ga > 0 and ka > 0, (ga, ka))
-R.check("half-width ｶﾞ finds the same as ガ", len(vs.search_words("ｶﾞ", "ja_bungo", limit=10 ** 6)) == ga)
+R.check("half-width ｶﾞ finds the same as ガ", len(vs.search_words("ｶﾞ", "ja_bungo")) == ga)
 
 # ----- Numbered books, everyday names, short forms -----
 canonical = bl._get_book_names()["canonical"]
@@ -312,7 +312,7 @@ R.check("very long input is handled in under half a second", time.process_time()
 
 # ----- Searches typed the way keyboards type them -----
 def hits(q, abbr):
-    return len(vs.search_words(q, abbr, limit=10 ** 6))
+    return len(vs.search_words(q, abbr))
 
 
 R.check("Vietnamese without accents finds as much as with them",

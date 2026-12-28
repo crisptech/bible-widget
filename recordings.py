@@ -24,7 +24,8 @@ SOURCES = {
     "khand": "https://archive.org/download/basicbible_oldtestament_2409_librivox/",
 }
 FOLDER = "recordings"
-_FILE = re.compile(r"(BSB_\d\d_\w+|\w+_64kb_\d+)\.mp3")
+PLAYING = "playing.mp3"  # what is being listened to, from its first verse on
+_FILE = re.compile(r"(BSB_\d\d_\w+|\w+_64kb_\d+|playing)\.mp3")
 
 
 class Chapter:
@@ -67,14 +68,16 @@ class Chapter:
         return data if self.is_right(data) else None
 
     def save(self, data):
-        """Keep it for the next time. Without room for it, it is downloaded again."""
+        """Keep it, to play it from there now and the next time. False if there is no room for it."""
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(self.path + ".tmp", "wb") as f:
                 f.write(data)
             os.replace(self.path + ".tmp", self.path)
+            return True
         except OSError as e:
             log.warning("Could not keep a recording: %s", e)
+            return False
 
 
 @functools.lru_cache(maxsize=2)

@@ -138,6 +138,10 @@ The files `study/times_*.txt`, which say when each verse begins, were worked out
 - Bible book names in the menus come from the book name lists of these Bibles' sources (eBible.org, CrossWire and thiagobodruk/bible).
 - The rest of the menu text in languages other than English is machine translated. Corrections are welcome: https://github.com/crisptech/bible-widget/issues
 
+## Font
+
+OpenDyslexic (`fonts/`), Copyright (c) 2019-07-29, Abbie Gonzalez, with Reserved Font Name OpenDyslexic, from https://github.com/antijingoist/opendyslexic (December 2026), unchanged, under the SIL Open Font License 1.1: `licenses/OFL-OpenDyslexic.txt`.
+
 ## Software in the download
 
 The download (`BibleWidget-<version>-win64.zip`, and the installer `BibleWidget-<version>-setup.exe`, made with Inno Setup) is built from:

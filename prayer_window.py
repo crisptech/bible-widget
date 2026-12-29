@@ -10,7 +10,7 @@ from PySide6.QtGui import QFont, QPainter, QColor, QShortcut, QKeySequence
 from PySide6.QtCore import Qt
 import settings
 import themes
-from app_style import card_font
+from app_style import card_font, letter_spacing
 from colors import rgba, separator_style, paint_card
 from paths import app_path, read_json
 from bible_loader import clean_text, localize_reference
@@ -168,7 +168,7 @@ class PrayerWindow(QWidget):
         self._load_current_prayer()
 
     def _apply_colors(self):
-        self._colors = themes.card_colors(settings.current())
+        self._colors = themes.widget_colors(settings.current())
         text = self._colors["text"]
         muted = QColor(text)
         muted.setAlphaF(text.alphaF() * 0.65)
@@ -248,7 +248,8 @@ class PrayerWindow(QWidget):
         else:
             name, reference, text, _ = prayer
             ref_font = self.ref_label.font()  # no letter spacing in joined scripts such as Arabic
-            ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 0 if _is_rtl(reference) else 1.5)
+            ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 0 if _is_rtl(reference) else letter_spacing(
+                settings.current().card_font, 1.5))
             self.ref_label.setFont(ref_font)
             self.ref_label.setText(reference)
             self.ref_label.setVisible(bool(reference))
@@ -313,8 +314,8 @@ class PrayerWindow(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         paint_card(painter, self.rect().adjusted(15, 10, -15, -10),
-                   self._colors["backdrop"], self._colors["shadow"])
-
+                   self._colors["backdrop"], self._colors["shadow"],
+                   settings.CARD_CORNERS[settings.current().card_corners])
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:

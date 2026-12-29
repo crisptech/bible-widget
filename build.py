@@ -69,7 +69,7 @@ def run_pyinstaller():
 # en_kjv.json.edited-<date>): bibles/ and prayers/ sit next to the exe so users can add
 # translations, and the README's screenshots come along so it reads the same as on GitHub
 SHIPPED_DATA = {"bibles": ".json", "prayers": ".json", "screenshots": ".png",
-                "study": (".json", ".txt")}
+                "study": (".json", ".txt"), "fonts": ".otf"}
 
 
 def data_files():
@@ -94,10 +94,11 @@ def add_data(app_dir):
 def add_licenses(app_dir):
     """The licenses of the software inside the download, which they require to travel with it:
     Qt, PySide6 and Shiboken6 (LGPL v3, which builds on the GPL v3), FFmpeg (LGPL v2.1), Python and the libraries it
-    lists (libffi among them), and the Unicode License for the CLDR language names."""
+    lists (libffi among them), the Unicode License for the CLDR language names, and the OpenDyslexic font's own."""
     out = os.path.join(app_dir, "licenses")
     os.makedirs(out, exist_ok=True)
-    for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "Qt-third-party.txt", "Qt-Multimedia.txt", "Unicode-3.0.txt"):
+    for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "Qt-third-party.txt", "Qt-Multimedia.txt", "Unicode-3.0.txt",
+                 "OFL-OpenDyslexic.txt"):
         shutil.copy2(os.path.join(ROOT, "licenses", name), out)
     python_license = os.path.join(sys.base_prefix, "LICENSE.txt")
     if not os.path.exists(python_license):

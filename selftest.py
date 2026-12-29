@@ -76,7 +76,7 @@ def run():
         lambda r: r[2][0] == "John 3:16" and len(r[1]) == 36)(verses.find("John 3:16", "en_kjv")))
     check("find by words", lambda: len(verses.search_words("living water", "en_kjv")) > 0)
     check("verses window opens", lambda: (c.open_verses(), c._verses_window.isVisible())[1])
-    for page in ("general", "appearance", "text", "updates", "about"):
+    for page in ("general", "appearance", "text", "menus", "listen", "updates", "about"):
         check(f"settings open: {page}", lambda p=page: (c.open_settings(p), c._settings_window.isVisible()
                                                         and c._settings_window.page() == p)[1])
 
@@ -149,9 +149,31 @@ def run():
 
     def painted_themes():
         import themes
+        from backgrounds import STYLES
         from PySide6.QtCore import QSize
-        return all(not themes.paint_picture(name, 1, QSize(240, 200)).isNull() for name, _ in themes.THEMES[1:])
+        return all(not themes.paint_picture(name, 1, QSize(240, 200)).isNull() for name in STYLES)
     check("7 painted themes", painted_themes)
+
+    def own_font():
+        import app_style
+        from app_style import DYSLEXIC, card_font
+        from PySide6.QtGui import QFontInfo
+        return DYSLEXIC in app_style.installed_fonts() and QFontInfo(card_font(DYSLEXIC, 20)).family() == DYSLEXIC
+    check("the dyslexia-friendly font is there", own_font)
+
+    def own_picture_kept():
+        import own_picture
+        from PySide6.QtCore import QSize
+        from PySide6.QtGui import QImage
+        wide = QImage(400, 300, QImage.Format_RGB32)
+        wide.fill(0xff3366cc)
+        for kind in ("jpg", "webp", "png"):
+            file = os.path.join(tmp, f"chosen.{kind}")
+            if not (wide.save(file) and own_picture.take(file)):
+                return False
+        color = own_picture.cover(QSize(100, 100)).pixelColor(50, 50)
+        return abs(color.blue() - 0xcc) < 8 and all(kind in own_picture.file_types() for kind in ("jpg", "png", "webp"))
+    check("a picture of your own can be used: JPEG, PNG and WebP", own_picture_kept)
 
     def share():
         from share_image import render_card

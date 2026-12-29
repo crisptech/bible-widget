@@ -10,14 +10,14 @@ ac = isolate_widget()
 qt = app()
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QFileDialog, QPushButton
 import backgrounds
 import settings
 import settings_window
 import themes
 from colors import DEFAULT_COLORS, MIN_CONTRAST, REF_CONTRAST, contrast_ratio, luminance, muted_color, over
 
-PAINTED = [name for name, _ in themes.THEMES if name != themes.PLAIN]
+PAINTED = [name for name, _ in themes.THEMES if name not in (themes.PLAIN, themes.PICTURE)]
 R.check("the gallery, the settings and the painter know the same themes",
         tuple(n for n, _ in themes.THEMES) == settings.THEMES and set(PAINTED) == set(backgrounds.STYLES)
         and tuple(v for v, _ in themes.CHANGES) != () and {v for v, _ in themes.CHANGES} == set(settings.THEME_CHANGES))

@@ -1,17 +1,19 @@
-"""The Settings window: General, Appearance, Text, Updates and About. Every change applies at once."""
+"""The Settings window. Every change applies at once."""
 
 from PySide6.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPushButton, QCheckBox,
-    QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog
+    QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog, QFileDialog, QSlider
 )
-from PySide6.QtGui import QFont, QDesktopServices, QIcon, QPixmap
-from PySide6.QtCore import Qt, QLocale, QSize, QTime, QUrl
+from PySide6.QtGui import QColor, QFont, QDesktopServices, QIcon, QPixmap
+from PySide6.QtCore import Qt, QLocale, QSize, QStandardPaths, QTime, QTimer, QUrl
+import app_style
+import own_picture
 import paths
 import recordings
 import startup
 import themes
-from app_style import Combo, installed_fonts
-from settings import DEFAULT_READER, READERS, READING_SIZES, RECORDED, WINDOWS_VOICE
+from app_style import DYSLEXIC, Combo, installed_fonts, other_fonts
+from settings import DEFAULT_READER, MENU_SIZES, PICTURE, READERS, READING_SIZES, RECORDED, WINDOWS_VOICE
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
 from bible_loader import get_available_translations, get_translation_name
@@ -20,13 +22,20 @@ from menu_strings import get_available_languages, get_translated_language_name
 FEEDBACK_URL = f"https://github.com/{REPO}/discussions"
 # Where a reader can suggest a better wording for a machine-translated menu
 TRANSLATION_ISSUE_URL = f"https://github.com/{REPO}/issues/new?title=Menu%20translation%20({{lang}})"
-PAGES = (("general", "General"), ("appearance", "Appearance"), ("text", "Text"), ("updates", "Updates"), ("about", "About"))
+PAGES = (("general", "General"), ("appearance", "Appearance"), ("text", "Text"), ("menus", "Menus and Windows"),
+         ("listen", "Listen"), ("updates", "Updates"), ("about", "About"))
 MODES = (("hourly", "Every hour"), ("random", "Every 15 minutes"), ("daily", "Every day"))
 SPEEDS = (("slow", "Slow"), ("normal", "Normal"), ("fast", "Fast"), ("faster", "Very Fast"))
 CARD_SIZES = (("small", "Small"), ("normal", "Normal"), ("large", "Large"), ("extra", "Extra Large"))
 VERSES = (("all", "The whole Bible"), ("known", "Well-known passages"))
 COLORS = (("text", "Verse Text"), ("backdrop", "Background"), ("separator", "Separator Line"))
-
+CORNERS = (("square", "Square"), ("slight", "Slightly Rounded"), ("round", "Rounded"), ("very", "Very Rounded"))
+TEXT_ALIGN = (("left", "Left"), ("center", "Center"), ("right", "Right"))
+WINDOW_LOOKS = (("", "As Windows is set"), ("light", "Light"), ("dark", "Dark"), ("sepia", "Sepia"), ("rose", "Rose"),
+                ("midnight", "Midnight"), ("forest", "Forest"), ("plum", "Plum"))
+MENU_LOOKS = (("", "As Windows is set"), ("app", "Like the app's windows"), ("own", "My own colors"))
+MENU_COLORS = (("menu", "Menu background"), ("text", "Menu text"), ("highlight", "Menu highlight"))
+GALLERY_COLUMNS = 5
 
 THUMBNAIL = QSize(112, 96)  # a theme in the gallery, shaped like the card
 
@@ -104,7 +113,7 @@ class SettingsWindow(QDialog):
         self.pages.setCurrentIndex(row)
         if PAGES[row][0] == "appearance":
             self._show_themes()
-        if PAGES[row][0] == "text":
+        if PAGES[row][0] == "listen":
             self._show_recordings()
         if PAGES[row][0] == "about":
             self.stats.setText(self._controller.stats_text())
@@ -166,6 +175,10 @@ class SettingsWindow(QDialog):
                                        lambda mode: self._set_startup(mode or None))
             form.addRow(tr("Run on Startup"), self.startup)
         self._show_startup()
+        self.on_top = QCheckBox(tr("Always on Top"))
+        self.on_top.setChecked(c.settings.on_top)
+        self.on_top.toggled.connect(c.card.set_on_top)
+        form.addRow("", self.on_top)
         self.snap = QCheckBox(tr("Snap to Corners"))
         self.snap.setChecked(c.settings.snap)
         self.snap.toggled.connect(c.card.set_snap)
@@ -208,14 +221,14 @@ class SettingsWindow(QDialog):
             self.themes.addItem(item)
             if name == c.settings.theme:
                 self.themes.setCurrentItem(item)
-        # Four in a row, two rows, nothing to scroll
+        # Two rows, nothing to scroll
         self.themes.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.themes.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.themes.setFixedSize(4 * (cell.width() + 8) + 12, 2 * (cell.height() + 8) + 8)
+        self.themes.setFixedSize(GALLERY_COLUMNS * (cell.width() + 8) + 12, 2 * (cell.height() + 8) + 8)
         self.themes.currentItemChanged.connect(lambda item, _: item and self._pick_theme(item.data(Qt.UserRole)))
         layout.addWidget(self.themes)
 
-        # Below the gallery: the picture's options on a painted theme, your own colours on Plain
+        # Below the gallery: the picture's options on a painted theme, your own picture, or your own colours on Plain
         self.picture_options = QWidget()
         form = QFormLayout(self.picture_options)
         form.setContentsMargins(0, 0, 0, 0)
@@ -228,29 +241,169 @@ class SettingsWindow(QDialog):
         row.addStretch(1)
         form.addRow("", row)
         layout.addWidget(self.picture_options)
+        self.own_picture_options = QWidget()
+        own = QVBoxLayout(self.own_picture_options)
+        own.setContentsMargins(0, 0, 0, 0)
+        own.setSpacing(10)
+        row = QHBoxLayout()
+        self.choose_picture = self._button(tr("Choose Picture..."), self._choose_picture)
+        row.addWidget(self.choose_picture)
+        row.addStretch(1)
+        own.addLayout(row)
+        self.picture_note = _label("")
+        self.picture_note.setWordWrap(True)
+        self.picture_note.setMinimumWidth(self.themes.width() - 4)  # or it asks for the height of a narrow one
+        own.addWidget(self.picture_note)
+        layout.addWidget(self.own_picture_options)
         self.color_options = QWidget()
         layout.addWidget(self.color_options)
         self._build_colors(self.color_options)
+        form = QFormLayout()
+        form.setVerticalSpacing(10)
+        self.corners = self._combo([(v, tr(label)) for v, label in CORNERS], c.settings.card_corners, self._set_corners)
+        form.addRow(tr("Corners"), self.corners)
+        self.card_shadow = self._check(tr("Shadow around the widget"), c.settings.card_shadow,
+                                       lambda on: c.set_look(card_shadow=on))
+        form.addRow("", self.card_shadow)
+        layout.addLayout(form)
         self._show_theme_options()
+
+    @staticmethod
+    def _check(label, on, slot):
+        box = QCheckBox(label)
+        box.setChecked(on)
+        box.toggled.connect(slot)
+        return box
+
+    def _set_corners(self, value):
+        self._controller.set_look(card_corners=value)
+        self._show_themes()
+
+    def _choose_picture(self):
+        tr = self._tr
+        folder = QStandardPaths.writableLocation(QStandardPaths.PicturesLocation)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Choose Picture..."), folder,
+                                              f"{tr('Pictures')} ({own_picture.file_types()})")
+        if not path:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            taken = own_picture.take(path)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if taken:
+            self._theme_changed()
+            self._show_themes()
+        self._show_theme_options()
+        if not taken:
+            self.picture_note.setText(tr("This picture can't be opened. Try another one."))
 
     # ----- Text -----
 
     def _build_text(self, layout):
         c, tr = self._controller, self._tr
         # How large the text is, and its font: on the widget (and the prayers), and in the Bible window
-        fonts = [("", tr("Usual font"))] + [(name, name) for name in installed_fonts()]
         form = QFormLayout()
         form.setVerticalSpacing(10)
         self.card_size = self._combo([(v, tr(label)) for v, label in CARD_SIZES], c.settings.card_size,
                                      lambda size: c.set_card(size=size))
         form.addRow(tr("Widget size"), self.card_size)
-        self.card_font = self._combo(fonts, c.settings.card_font, lambda font: c.set_card(font=font))
+        self.card_font = self._font_combo(c.settings.card_font, lambda font: c.set_card(font=font))
         form.addRow(tr("Widget font"), self.card_font)
+        self.text_align = self._combo([(v, tr(label)) for v, label in TEXT_ALIGN], c.settings.text_align,
+                                      lambda value: c.set_look(text_align=value))
+        form.addRow(tr("Text on the widget"), self.text_align)
+        self.text_shadow = self._check(tr("Shadow behind the words"), c.settings.text_shadow,
+                                       lambda on: c.set_look(text_shadow=on))
+        form.addRow("", self.text_shadow)
         self.reading_size = self._combo([(n, f"{n} pt") for n in READING_SIZES], c.settings.reading_size,
                                         lambda size: c.set_reading(size=size))
         form.addRow(tr("Bible text size"), self.reading_size)
-        self.reading_font = self._combo(fonts, c.settings.reading_font, lambda font: c.set_reading(font=font))
+        self.reading_font = self._font_combo(c.settings.reading_font, lambda font: c.set_reading(font=font))
         form.addRow(tr("Bible font"), self.reading_font)
+        note = _label(tr("Fonts you install in Windows are in these lists too."))
+        note.setWordWrap(True)
+        form.addRow("", note)
+        layout.addLayout(form)
+
+    def _font_combo(self, current, slot):
+        """The fonts on this PC, each written in itself: those that suit a long text first, then the others."""
+        suited, others = installed_fonts(), other_fonts()
+        label = {DYSLEXIC: self._tr("{font} (dyslexia-friendly)").format(font=DYSLEXIC)}
+        combo = self._combo([("", self._tr("Usual font"))] + [(name, label.get(name, name)) for name in suited + others],
+                            current, slot)
+        combo.in_own_fonts = True
+        combo.setStyleSheet("QComboBox { combobox-popup: 0; }")  # a list to scroll, not one as tall as the screen
+        combo.insertSeparator(1 + len(suited))
+        combo.insertSeparator(1)
+        return combo
+
+    # ----- Menus and windows -----
+
+    def _build_menus(self, layout):
+        c, tr = self._controller, self._tr
+        form = QFormLayout()
+        form.setVerticalSpacing(10)
+        self.window_look = self._combo([(v, tr(label)) for v, label in WINDOW_LOOKS], c.settings.window_look,
+                                       lambda value: self._set_menus(window_look=value))
+        form.addRow(tr("Window colors"), self.window_look)
+        self.menu_look = self._combo([(v, tr(label)) for v, label in MENU_LOOKS], c.settings.menu_look,
+                                     lambda value: self._set_menus(menu_look=value))
+        form.addRow(tr("Menu colors"), self.menu_look)
+        self.menu_swatches = {}
+        self.menu_color_options = QWidget()
+        own = QFormLayout(self.menu_color_options)
+        own.setContentsMargins(0, 0, 0, 0)
+        own.setVerticalSpacing(10)
+        for key, label in MENU_COLORS:
+            self.menu_swatches[key] = self._swatch(tr(label), lambda k=key, n=tr(label): self._pick_menu_color(k, n))
+            own.addRow(tr(label), self.menu_swatches[key])
+        self.menu_note = _label(tr("The menu text can't be read on one of these colors, so it is black or white there."))
+        self.menu_note.setWordWrap(True)
+        own.addRow(self.menu_note)
+        form.addRow("", self.menu_color_options)
+        self.menu_font = self._font_combo(c.settings.menu_font, lambda font: self._set_menus(menu_font=font))
+        form.addRow(tr("Menu font"), self.menu_font)
+        self.menu_size = self._combo([(n, f"{n} pt" if n else tr("Usual size")) for n in MENU_SIZES], c.settings.menu_size,
+                                     lambda size: self._set_menus(menu_size=size))
+        form.addRow(tr("Menu text size"), self.menu_size)
+        layout.addLayout(form)
+        row = QHBoxLayout()
+        self.show_menu = self._button(tr("Show Menu"), lambda: c.show_menu(
+            self.show_menu.mapToGlobal(self.show_menu.rect().bottomLeft())))
+        row.addWidget(self.show_menu)
+        row.addWidget(self._button(tr("Reset to Defaults"), self._reset_menus))
+        row.addStretch(1)
+        layout.addLayout(row)
+        self._show_menu_colors()
+
+    def _set_menus(self, **values):
+        self._controller.set_look(**values)
+        self._show_menu_colors()
+
+    def _show_menu_colors(self):
+        self.menu_color_options.setVisible(self._controller.settings.menu_look == "own")
+        colors = app_style.menu_colors()
+        for key, swatch in self.menu_swatches.items():
+            self._fill(swatch, colors[key])
+        self.menu_note.setVisible(app_style.menu_words_changed())
+
+    def _pick_menu_color(self, key, label):
+        chosen = QColorDialog.getColor(app_style.menu_colors()[key], self, label)
+        if chosen.isValid():
+            self._set_menus(menu_colors={**self._controller.settings.menu_colors, key: chosen.name()})
+
+    def _reset_menus(self):
+        self._set_menus(window_look="", menu_look="", menu_colors={}, menu_font="", menu_size=0)
+        for combo in (self.window_look, self.menu_look, self.menu_font, self.menu_size):
+            combo.setCurrentIndex(0)
+
+    # ----- Listen -----
+
+    def _build_listen(self, layout):
+        c, tr = self._controller, self._tr
+        form = QFormLayout()
+        form.setVerticalSpacing(10)
         self.listen_speed = self._combo([(v, tr(label)) for v, label in SPEEDS], c.settings.listen_speed, c.set_listen_speed)
         form.addRow(tr("Listening speed"), self.listen_speed)
         self.listen_reader = self._combo([*READERS.items(), (WINDOWS_VOICE, tr("Windows' voice"))],
@@ -270,9 +423,6 @@ class SettingsWindow(QDialog):
         row.addWidget(self.recordings_size)
         row.addStretch(1)
         form.addRow("", row)
-        for combo in (self.card_font, self.reading_font):
-            for i in range(1, combo.count()):
-                combo.setItemData(i, QFont(combo.itemData(i), 10), Qt.FontRole)
         layout.addLayout(form)
 
     def reader_changed(self):
@@ -312,9 +462,12 @@ class SettingsWindow(QDialog):
         self._controller.apply_colors()
 
     def _show_theme_options(self):
-        painted = themes.is_painted(self._controller.settings)
-        self.picture_options.setVisible(painted)
-        self.color_options.setVisible(not painted)
+        theme = self._controller.settings.theme
+        self.picture_options.setVisible(theme not in (themes.PLAIN, PICTURE))
+        self.own_picture_options.setVisible(theme == PICTURE)
+        self.color_options.setVisible(theme == themes.PLAIN)
+        self.picture_note.setText(self._tr("A copy of your picture is used, darkened just enough to read the verse on it. "
+                                           "The original is not changed."))
 
     def verse_changed(self):
         """The gallery shows this verse's pictures, when each verse has its own."""
@@ -337,30 +490,67 @@ class SettingsWindow(QDialog):
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
-        form = QFormLayout()
-        form.setVerticalSpacing(10)
         self.swatches = {}
-        for key, label in COLORS:
-            swatch = QPushButton()
-            swatch.setAutoDefault(False)
-            swatch.setFixedSize(56, 26)
-            swatch.setCursor(Qt.PointingHandCursor)
-            swatch.setAccessibleName(self._tr(label))
-            swatch.clicked.connect(lambda _, k=key, n=label: self._pick_color(k, self._tr(n)))
-            self.swatches[key] = swatch
-            form.addRow(self._tr(label), swatch)
-        layout.addLayout(form)
         row = QHBoxLayout()
+        row.setSpacing(8)
+        for key, label in COLORS:
+            self.swatches[key] = self._swatch(self._tr(label), lambda k=key, n=label: self._pick_color(k, self._tr(n)))
+            row.addWidget(self.swatches[key])
+            row.addWidget(QLabel(self._tr(label)))
+            row.addSpacing(16)
+        row.addStretch(1)
+        layout.addLayout(row)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.see_through = QSlider(Qt.Horizontal)
+        self.see_through.setRange(0, 100)
+        self.see_through.setPageStep(10)
+        self.see_through.setFixedWidth(220)
+        self.see_through.setAccessibleName(self._tr("See-through"))
+        self.see_through.valueChanged.connect(self._set_see_through)
+        row.addWidget(QLabel(self._tr("See-through")))
+        row.addWidget(self.see_through)
+        row.addSpacing(16)
+        self._save_later = QTimer(self)  # once the slider rests, not at every step
+        self._save_later.setSingleShot(True)
+        self._save_later.setInterval(400)
+        self._save_later.timeout.connect(self._controller.settings.save)
         row.addWidget(self._button(self._tr("Reset to Defaults"), self._reset_colors))
         row.addStretch(1)
         layout.addLayout(row)
         self._show_colors()
 
+    @staticmethod
+    def _swatch(label, slot):
+        swatch = QPushButton()
+        swatch.setAutoDefault(False)
+        swatch.setFixedSize(56, 26)
+        swatch.setCursor(Qt.PointingHandCursor)
+        swatch.setAccessibleName(label)
+        swatch.clicked.connect(lambda: slot())
+        return swatch
+
+    @staticmethod
+    def _fill(swatch, color):
+        swatch.setStyleSheet(f"background-color: {rgba(color)}; border: 1px solid #888; border-radius: 3px;")
+        swatch.setToolTip(f"{color.name()}  ({round(color.alphaF() * 100)}%)")
+
     def _show_colors(self):
         colors = get_colors()
         for key, swatch in self.swatches.items():
-            swatch.setStyleSheet(f"background-color: {rgba(colors[key])}; border: 1px solid #888; border-radius: 3px;")
-            swatch.setToolTip(f"{colors[key].name()}  ({round(colors[key].alphaF() * 100)}%)")
+            self._fill(swatch, colors[key])
+        self.see_through.blockSignals(True)
+        self.see_through.setValue(100 - round(colors["backdrop"].alphaF() * 100))
+        self.see_through.blockSignals(False)
+
+    def _set_see_through(self, percent):
+        color = QColor(get_colors()["backdrop"])
+        color.setAlphaF(1 - percent / 100)
+        set_color("backdrop", color, save=False)
+        self._save_later.start()
+        self._fill(self.swatches["backdrop"], color)
+        self._show_themes()
+        self._controller.apply_colors()
 
     def _pick_color(self, key, label):
         chosen = QColorDialog.getColor(get_colors()[key], self, label, QColorDialog.ShowAlphaChannel)

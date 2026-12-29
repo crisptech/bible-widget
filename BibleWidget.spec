@@ -17,12 +17,12 @@ EXCLUDES = [
 ] + __import__("build").modules_to_leave_out()  # never imported by the app on this Python (about 480 KB)
 
 # Qt and Python files the app never uses: software OpenGL, the touch keyboard (and the Qt
-# Quick/QML it needs), PDF and SVG, image formats other than PNG (built in), extra platform and
+# Quick/QML it needs), PDF and SVG, image formats other than PNG (built in), JPEG and WebP, extra platform and
 # touch plugins, and OpenSSL. HTTPS uses Windows' own TLS (Qt's schannel backend), and hashlib
 # falls back to Python's built-in SHA-256 without libcrypto.
 UNUSED_BINARIES = ("opengl32sw", "qtvirtualkeyboard", "qt6virtualkeyboard", "qt6quick", "qt6qml",
                    "qpdf", "qt6pdf", "qopensslbackend", "libssl-3", "libcrypto-3", "qt6opengl",
-                   "qdirect2d", "qminimal", "qtuiotouchplugin", "qt6svg", "qsvg", "qjpeg", "qwebp",
+                   "qdirect2d", "qminimal", "qtuiotouchplugin", "qt6svg", "qsvg",
                    "qtiff", "qgif", "qico", "qicns", "qtga", "qwbmp",
                    # TLS through Windows' own schannel only; the app never asks for network status
                    "qtexttospeech_mock",  # a silent voice for tests

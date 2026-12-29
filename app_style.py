@@ -1,9 +1,14 @@
 """The look of the app's windows, light or dark as Windows is set: colours, and how buttons, lists and
 text fields are drawn. The card on the desktop and the prayers have colours of their own."""
 
+import functools
+import logging
 from PySide6.QtCore import Qt, QEvent, QPointF, QRectF, QSize
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QComboBox, QGridLayout, QHBoxLayout, QMenu, QStyleFactory, QToolButton, QWidget
+import settings
+from colors import contrast_ratio, mix, readable_on
+from paths import app_path
 
 LIGHT = {
     "window": "#f3f3f1", "surface": "#ffffff", "raised": "#ffffff", "hover": "#ebebe8", "pressed": "#deded9",
@@ -19,18 +24,76 @@ DARK = {
     "yellow_dot": "#e0c341", "green_dot": "#79c06a", "blue_dot": "#5aa9e0", "pink_dot": "#e0749c", "purple_dot": "#a283e0",
 }
 
+
+def _look(base, window, text, accent):
+    """A look in other colours, light or dark as `base` is: its shades between the window and the words."""
+    dark = base is DARK
+
+    def shade(light_share, dark_share):
+        return mix(window, text, dark_share if dark else light_share).name()
+    return {**base, "window": window, "text": text, "accent": accent,
+            "surface": shade(0, 0.04) if dark else mix(window, "#ffffff", 0.55).name(),
+            "raised": shade(0, 0.09) if dark else mix(window, "#ffffff", 0.7).name(),
+            "hover": shade(0.05, 0.14), "pressed": shade(0.11, 0.19), "line": shade(0.13, 0.13),
+            "field_line": shade(0.3, 0.28), "scroll": shade(0.24, 0.25), "muted": mix(text, window, 0.28).name(),
+            "on_accent": mix(window, "#000000", 0.2).name() if dark else "#ffffff",
+            "selected": mix(window, accent, 0.26).name(), "on_selected": text}
+
+
+LOOKS = {"light": LIGHT, "dark": DARK,
+         "sepia": _look(LIGHT, "#f3e9d2", "#3a2d1c", "#874a0a"), "rose": _look(LIGHT, "#f9ebee", "#3b2229", "#a12c4c"),
+         "midnight": _look(DARK, "#0f1a30", "#e2e9f6", "#8db4ff"), "forest": _look(DARK, "#12211a", "#e3ece4", "#98d08a"),
+         "plum": _look(DARK, "#25162d", "#f0e6f3", "#e0a3ec")}
+_DARK_LOOKS = ("dark", "midnight", "forest", "plum")
+
 READING_FONTS = ["Sitka Text", "Sitka", "Georgia", "Segoe UI"]
+DYSLEXIC = "OpenDyslexic"  # comes with the app: heavier at the foot of each letter, to tell them apart
 # To choose from, those of them Windows has: made for reading, and in Windows 10 and 11
-FONTS = ("Segoe UI", "Calibri", "Verdana", "Trebuchet MS", "Sitka Text", "Georgia", "Cambria", "Constantia",
+FONTS = (DYSLEXIC, "Segoe UI", "Calibri", "Verdana", "Trebuchet MS", "Sitka Text", "Georgia", "Cambria", "Constantia",
          "Palatino Linotype", "Times New Roman")
 
 
+# Pictures and signs instead of letters, and drawn in fixed sizes
+_NO_LETTERS = ("Marlett", "Modern", "Roman", "Script", "Terminal", "System", "Fixedsys", "Symbol", "OpenSymbol", "Webdings",
+               "Wingdings", "Wingdings 2", "Wingdings 3", "Segoe MDL2 Assets", "Segoe Fluent Icons", "HoloLens MDL2 Assets")
+
+
+@functools.lru_cache(maxsize=None)
+def load_own_font():
+    """Make the font that comes with the app known to Qt. Not installed in Windows."""
+    for style in ("Regular", "Bold"):
+        if QFontDatabase.addApplicationFont(app_path("fonts", f"{DYSLEXIC}-{style}.otf")) < 0:
+            logging.getLogger("bible_widget").warning("Could not load the %s font (%s)", DYSLEXIC, style)
+
+
+def even(font, chosen):
+    """The font that comes with the app is thin and uneven in small sizes when fitted to whole pixels."""
+    if chosen == DYSLEXIC:
+        load_own_font()
+        font.setHintingPreference(QFont.PreferNoHinting)
+    return font
+
+
+def letter_spacing(chosen, usual):
+    """Between the letters, in pixels: that font has its own, and more of it."""
+    return 0 if chosen == DYSLEXIC else usual
+
+
 def installed_fonts():
+    load_own_font()
     return [name for name in FONTS if QFontDatabase.hasFamily(name)]
+
+
+def other_fonts():
+    """The other fonts on this PC, also those you installed yourself."""
+    return [name for name in QFontDatabase.families() if name not in FONTS and name not in _NO_LETTERS
+            and not name.startswith("@") and settings.is_font(name)]
 
 
 def reading_fonts(chosen):
     """The font for the text of the Bible, and those that stand in for it."""
+    if chosen == DYSLEXIC:
+        load_own_font()
     return ([chosen] if chosen else []) + READING_FONTS
 
 
@@ -39,15 +102,18 @@ def card_font(chosen, size):
     font = QFont("Segoe UI", size)
     if chosen:
         font.setFamilies([chosen, "Segoe UI"])
-    return font
+    return even(font, chosen)
 
 
 def is_dark():
+    look = settings.current().window_look
+    if look:
+        return look in _DARK_LOOKS
     return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
 
 
 def colors():
-    return DARK if is_dark() else LIGHT
+    return LOOKS.get(settings.current().window_look) or (DARK if is_dark() else LIGHT)
 
 
 def dot_color(name):
@@ -140,12 +206,64 @@ def _windows_menus():
     return getattr(QApplication.instance(), "_bible_widget_style", "") == "windows11"
 
 
+# In the colours chosen in Settings, rounded as Windows 11's are
+_OWN_MENU_SHEET = """
+QMenu {{ background: {menu}; color: {text}; border: 1px solid {line}; border-radius: 8px; padding: 5px; }}
+QMenu::item {{ background: transparent; padding: 6px 26px; border-radius: 4px; }}
+QMenu::item:selected {{ background: {highlight}; color: {on_highlight}; }}
+QMenu::item:disabled {{ background: transparent; color: {muted}; }}
+QMenu::separator {{ height: 1px; background: {line}; margin: 5px 8px; }}
+"""
+MENU_COLORS = (("menu", "raised"), ("text", "text"), ("highlight", "pressed"))  # yours, and what they are until you choose
+
+
+def menu_colors():
+    """Your colours for the menus: {"menu", "text", "highlight"}, as chosen."""
+    chosen, usual = settings.current().menu_colors, colors()
+    picked = {name: QColor(chosen.get(name, "")) for name, _ in MENU_COLORS}
+    return {name: picked[name] if picked[name].isValid() else QColor(usual[default]) for name, default in MENU_COLORS}
+
+
+def menu_words_changed():
+    """Whether the colour you chose for the words can't be read on one of the others, and black or white is used there."""
+    c = menu_colors()
+    return any(readable_on(c[behind], c["text"]) != c["text"] for behind in ("menu", "highlight"))
+
+
+def _menu_sheet():
+    """How a menu is drawn, or "" for the way Windows is set."""
+    look = settings.current().menu_look
+    if not look:
+        return ""
+    c = menu_colors() if look == "own" else {name: QColor(colors()[default]) for name, default in MENU_COLORS}
+    text = readable_on(c["menu"], c["text"])
+    muted = next(m for m in (mix(text, c["menu"], share) for share in (0.4, 0.3, 0.2, 0.1, 0))
+                 if contrast_ratio(m, c["menu"]) >= 3 or m == text)
+    return _OWN_MENU_SHEET.format(menu=c["menu"].name(), text=text.name(), line=mix(c["menu"], text, 0.2).name(),
+                                  highlight=c["highlight"].name(), on_highlight=readable_on(c["highlight"], c["text"]).name(),
+                                  muted=muted.name())
+
+
 class Menu(QMenu):
-    """A menu as Windows 11 draws them, rounded and in its colours; before it, in the app's."""
+    """A menu as Windows 11 draws them, rounded and in its colours; before it, in the app's. Or in the
+    colours, font and size chosen in Settings."""
 
     def __init__(self, *args):
         super().__init__(*args)
-        if _windows_menus():
+        chosen = settings.current()
+        sheet = _menu_sheet()
+        if chosen.menu_font or chosen.menu_size:
+            font = self.font()
+            if chosen.menu_font:
+                font.setFamilies([chosen.menu_font, "Segoe UI"])
+            if chosen.menu_size:
+                font.setPointSize(chosen.menu_size)
+            self.setFont(even(font, chosen.menu_font))
+        if sheet:
+            self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+            self.setAttribute(Qt.WA_TranslucentBackground)  # what is outside the round corners
+            self.setStyleSheet(sheet)
+        elif _windows_menus():
             style = QStyleFactory.create("windows11")
             style.setParent(self)
             self.setStyle(style)
@@ -157,11 +275,16 @@ class Menu(QMenu):
 
 
 def apply(app):
-    """Give the whole app its look; again when Windows changes between light and dark."""
+    """Give the whole app its look; again when Windows changes between light and dark, or you choose another."""
     if not hasattr(app, "_bible_widget_style"):
         app._bible_widget_style = app.style().name()
         app.setStyle(QStyleFactory.create("Fusion"))
         app.styleHints().colorSchemeChanged.connect(lambda _: apply(app))
+    look = settings.current().window_look  # also for what Windows draws: title bars, and its menus
+    scheme = Qt.ColorScheme.Unknown if not look else Qt.ColorScheme.Dark if look in _DARK_LOOKS else Qt.ColorScheme.Light
+    if scheme != getattr(app, "_bible_widget_scheme", Qt.ColorScheme.Unknown):
+        app._bible_widget_scheme = scheme
+        app.styleHints().setColorScheme(scheme)
     c = colors()
     app.setPalette(_palette(c))
     app.setPalette(_palette({**c, "text": "#ffffff" if is_dark() else "#000000"}), "QMenu")
@@ -244,6 +367,16 @@ class Swatch(QToolButton):
 
 class Combo(QComboBox):
     """A drop-down list with an arrow in the text's colour."""
+
+    in_own_fonts = False  # a list of fonts, each written in itself
+
+    def showPopup(self):
+        if self.in_own_fonts:  # only now: every font has to be opened for it, which takes a moment
+            self.in_own_fonts = False
+            for i in range(self.count()):
+                if self.itemData(i):
+                    self.setItemData(i, even(QFont(self.itemData(i), 10), self.itemData(i)), Qt.FontRole)
+        super().showPopup()
 
     def paintEvent(self, event):
         super().paintEvent(event)

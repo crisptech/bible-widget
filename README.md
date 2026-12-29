@@ -4,7 +4,9 @@ A transparent desktop widget that displays Bible verses on your screen, with a w
 
 ![The widget on the desktop](screenshots/screenshot.png)
 
-![The eight themes](screenshots/themes-ss.png)
+![Plain and the seven painted themes](screenshots/themes-ss.png)
+
+![Your own picture, fonts and colors on the widget and its menus](screenshots/looks-ss.png)
 
 ![Reading John 3, with highlights, a note and related verses](screenshots/read-ss.png)
 
@@ -16,7 +18,7 @@ A transparent desktop widget that displays Bible verses on your screen, with a w
 |---|---|
 | ![Side by Side](screenshots/side-by-side-ss.png) | ![Notes](screenshots/notes-ss.png) |
 
-| Settings: 36 translations, menus in 29 languages | Pick a theme |
+| Settings: 36 translations, menus in 29 languages | Pick a theme, or your own picture |
 |---|---|
 | ![Settings, General](screenshots/settings-ss.png) | ![Settings, Appearance](screenshots/colors-ss.png) |
 
@@ -59,7 +61,7 @@ An update replaces the Bible and prayer files that come with the app, and remove
 ### Moving your settings
 
 - **Updating from 2.1.0**: nothing to do. The first start brings your settings into one file, `settings.json`, and leaves the old text files as they were.
-- **From the zip to the installer**: your favorites, notes and reading plans come along by themselves. For the rest, exit the widget, then copy `settings.json` and `history.json` from its folder into `%LOCALAPPDATA%\Bible Widget` (make that folder if it isn't there yet).
+- **From the zip to the installer**: your favorites, notes and reading plans come along by themselves. For the rest, exit the widget, then copy `settings.json`, `history.json` and, if you chose a picture of your own, `my_picture.jpg` from its folder into `%LOCALAPPDATA%\Bible Widget` (make that folder if it isn't there yet).
 - **From version 2.0.2** (which ran from source): exit the old widget, then copy `colors.txt`, `translation.txt`, `language.txt`, `corner.txt` and `mode.txt` from its folder to where the new version keeps your settings (see the table above), before its first start. Any that are missing are settings you never changed. If you used Run on Startup, turn it on again in Settings.
 
 While an old copy is still running, a new one brings it forward instead of starting a second widget.
@@ -68,23 +70,27 @@ While an old copy is still running, a new one brings it forward instead of start
 
 - **Read the Bible**: double-click the widget to open its verse in the whole chapter. Pick any book and chapter in any of the 36 Bibles, turn pages with the arrows or Ctrl+Left and Ctrl+Right, go from verse to verse with Ctrl+Up and Ctrl+Down, and click a verse (Shift+click for several) to show it on the widget, add it to your favorites, copy it or save it as an image. Read Chapter opens the chapter of any verse in Find, Favorites, Notes and History
 - **Reading plans**: five to choose from: the Bible in a year, the Old and New Testament together in a year, the New Testament in 90 days, the four Gospels in 30 days, or Psalms and Proverbs in a month. The Plan tab shows each day's chapters, 9 to 14 minutes a day on average, and Mark as Read under a chapter ticks it off. Days are counted by what you read, not by the calendar, so a day you miss waits for you. Changing plans keeps your place in the old one, and only Start Over clears it. A second copy is kept in another folder, as for favorites. Chapters open in the Bible you last chose in the Read tab
-- **Listen**: have a chapter read aloud, from the verse you choose or from the top, with each verse marked as it is read. Pause, Stop, and four speeds in Settings. Real people read four of the English Bibles to you: the King James Version (Michael Armenta), the World English Bible (Ron Altman), the Old Testament in Basic English (KHand and Mark Penfold), and the Berean Standard Bible (Barry Hays, Bob Souer or Jordan Scott Gilbert, as you choose in Settings → Text). The first time, the app asks. A chapter is downloaded when you first listen to it, 2 to 5 MB on average, and then kept on your PC, where Settings shows how much there is and can delete it. The other Bibles are read by the voices Windows has, which work offline; in the English ones, Hear a Person Read takes you to the same verse in the King James Version or the Berean Standard Bible. If Windows has no voice for a Bible's language, the app says so and offers to open Windows' speech settings, where you may be able to add one
-- **Text size and fonts**: nine sizes for the Bible text, with A− and A+, Ctrl+Plus, Ctrl+Minus, Ctrl+0 or Ctrl and the mouse wheel. The widget comes in Small, Normal, Large and Extra Large, and both can use another font. All of it is in Settings → Text
+- **Listen**: have a chapter read aloud, from the verse you choose or from the top, with each verse marked as it is read. Pause, Stop, and four speeds in Settings. Real people read four of the English Bibles to you: the King James Version (Michael Armenta), the World English Bible (Ron Altman), the Old Testament in Basic English (KHand and Mark Penfold), and the Berean Standard Bible (Barry Hays, Bob Souer or Jordan Scott Gilbert, as you choose in Settings → Listen). The first time, the app asks. A chapter is downloaded when you first listen to it, 2 to 5 MB on average, and then kept on your PC, where Settings shows how much there is and can delete it. The other Bibles are read by the voices Windows has, which work offline; in the English ones, Hear a Person Read takes you to the same verse in the King James Version or the Berean Standard Bible. If Windows has no voice for a Bible's language, the app says so and offers to open Windows' speech settings, where you may be able to add one
+- **Text size and fonts**: nine sizes for the Bible text, with A− and A+, Ctrl+Plus, Ctrl+Minus, Ctrl+0 or Ctrl and the mouse wheel. The widget comes in Small, Normal, Large and Extra Large, and both can use any font installed in Windows, also one you added yourself, or OpenDyslexic, a dyslexia-friendly font that comes with the app (for every Bible except the Arabic, Persian, Hebrew, Hindi, Japanese and Tamil ones, whose letters it does not have). The words on the widget can stand left, in the center or right, with a shadow behind them if you like. All of it is in Settings → Text
 - **Well-known verses**: let the widget choose from 640 well-known passages instead of the whole Bible (Settings → General → Verses from)
 - **Daily reminder**: a notification at a time you choose, with today's reading if you follow a plan, or else the verse on the widget. Click it to open it. Off unless you turn it on
 - **Highlights and notes**: mark verses in five colors and write a note on any verse, saved as you type. They belong to the verse, not to one Bible: a highlight made in the King James Version is there in Spanish too, even where the two number their verses differently. The Notes tab lists them all. Only you can erase one: a second copy is kept in another folder, as for favorites
 - **Related verses**: choose a verse and see the ones that belong with it, with their text in the Bible you are reading. Click one to go there, and Back to return. More than 300,000 links, from [OpenBible.info](https://www.openbible.info/labs/cross-references/)
 - **Compare translations**: the chosen verse in up to three more Bibles, or Side by Side for the whole chapter in two or three columns, lined up verse by verse
 - **Verse numbers that match**: Bibles do not all count alike (Psalm 23 is Psalm 22 in the Latin and Russian ones). The app knows how each of its Bibles counts, so notes, related verses and comparisons always land on the right verse
-- **One Settings window**: translation, how often the verse changes, text size and fonts, the daily reminder, menu language, Run on Startup, snapping, colors, updates and stats in one place. Open it from the tray menu or by right-clicking the widget
+- **One Settings window**: translation, how often the verse changes, text size and fonts, pictures, colors, the look of the menus and windows, the daily reminder, menu language, Run on Startup, Always on Top, snapping, updates and stats in one place. Open it from the tray menu or by right-clicking the widget
 - **Transparent overlay**: blends into your desktop, just shows the verse
 - **Drag anywhere**: click and drag to move it; release and it snaps to the nearest screen corner
 - **Smart corner snap**: the widget smoothly animates to the closest corner (top-left, top-right, bottom-left, or bottom-right) with a 20px margin
 - **Snap toggle**: turn corner snapping on or off in Settings
+- **Always on Top**: keep the widget above your other windows (Settings → General). Off unless you turn it on
 - **Stays on your chosen corner**: the widget reopens in the same spot every launch, even on the same monitor if you have more than one
 - **Bottom corners respect the taskbar**: the widget won't get hidden behind the taskbar
-- **8 themes**: the see-through card (Plain), or a painted one: Starry Night, Aurora, Sunrise, Ocean, Heavenly Light, Nebula or Soft Lights. Settings → Appearance shows each as it would look on your widget, and a click puts it there. The picture changes every day, with every verse or never, and Change Picture paints another one right away. Every picture is darkened just enough to keep the verse and its reference readable on all of it
-- **Color customization**: on the Plain theme, pick your own colors for the verse text, background, and separator line, with changes shown at once. They are kept while you use another theme
+- **9 themes**: the see-through card (Plain), a picture of your own, or a painted one: Starry Night, Aurora, Sunrise, Ocean, Heavenly Light, Nebula or Soft Lights. Settings → Appearance shows each as it would look on your widget, and a click puts it there. A painted picture changes every day, with every verse or never, and Change Picture paints another one right away. Every picture is darkened just enough to keep the verse and its reference readable on all of it
+- **Your own picture**: choose My Picture in Settings → Appearance to put a JPEG, PNG, WebP or BMP picture behind the verse. The app keeps a copy (`my_picture.jpg`, next to your settings), darkened as it is drawn just enough to read the verse on all of it, and never changes the original. Save as Image uses it too
+- **Color customization**: on the Plain theme, pick your own colors for the verse text, background, and separator line, and set how see-through the card is, with changes shown at once. They are kept while you use another theme
+- **Corners and shadow**: square, slightly rounded, rounded or very rounded corners, with or without the shadow around the card, on every theme
+- **Menus and windows in your colors**: Settings → Menus and Windows has seven sets of colors for the app's windows (Light, Dark, Sepia, Rose, Midnight, Forest, Plum), and your own colors, font and text size for the right-click menus. Words that could not be read on the color you choose are drawn in black or white. Unless you change them, both look as Windows is set
 - **Reset to defaults**: restore the original dark style with one click
 - **Show Widget button**: if the widget ever goes missing, click the tray icon, or right-click it → "Show Widget", to bring it back
 - **Card shadow**: a soft drop shadow makes it look like a floating card on your desktop
@@ -172,16 +178,18 @@ To run the tests: `python tests/run_tests.py` (about a minute; add a word such a
 | `tests/` | The test suite (`python tests/run_tests.py`) |
 | `paths.py` / `version.py` | Where the app's files live; the version number |
 | `build.py` / `BibleWidget.spec` | Builds the standalone download |
-| `themes.py` | The themes: which picture is painted, and how it is kept readable |
+| `themes.py` / `own_picture.py` | The themes: which picture is painted, and how it is kept readable; your own picture |
 | `colors.py` | The widget's colors, and the contrast check |
 | `bibles/` | All 36 Bible JSON files, plus index.json (names, license, year and source of each) and book_names.json |
+| `fonts/` | OpenDyslexic, the dyslexia-friendly font |
 | `study/` | How each Bible numbers its verses, the related verses, the length of each chapter and when each verse begins in the recordings, made by the scripts in `tools/`, and the list of well-known passages |
 | `screenshots/` | The pictures in this README (also in the download) |
 | `prayers/` | 6 prayers in all 36 translations (prayers.json) |
-| `licenses/` | License texts of the software the download is built with (Qt, PySide6, FFmpeg, and the third-party code inside Qt; Python's is added by `build.py`) and of the CLDR language names |
+| `licenses/` | License texts of the software the download is built with (Qt, PySide6, FFmpeg, and the third-party code inside Qt; Python's is added by `build.py`), of the CLDR language names, and of the OpenDyslexic font |
 | `settings.json` | All your settings |
 | `favorites.json` / `notes.json` / `plan.json` / `history.json` | Your saved verses, your notes and highlights, how far you are in your reading plans, and recent verses |
-| `recordings/` | The chapters you listened to, read by a person. Can be deleted in Settings → Text |
+| `my_picture.jpg` | The copy of the picture you chose for the widget |
+| `recordings/` | The chapters you listened to, read by a person. Can be deleted in Settings → Listen |
 | `widget.log` / `update.log` | Error and status log / log of installed updates |
 | `crash.log` | Where a fatal error inside the app is written as it happens (copied into `widget.log` at the next start, then emptied) |
 | `widget.pid` | The running widget's process number, and when it was last seen running (every 10 minutes) |
@@ -198,7 +206,7 @@ The widget loads only the translation it needs, keeping a few recent ones cached
 
 When you drag the widget and release, it calculates which of the four screen corners is closest and animates to that corner with a 200ms ease-out animation. The corner choice is saved so the widget reopens in the same spot every time. If you have multiple monitors, the specific monitor is also saved: if you disconnect that monitor, the widget falls back to your primary monitor.
 
-The widget sits at the bottom of the window stack like a desktop gadget. When the desktop itself is in focus (for example after Win+D), it rises above it so it stays visible.
+The widget sits at the bottom of the window stack like a desktop gadget. When the desktop itself is in focus (for example after Win+D), it rises above it so it stays visible. With Always on Top turned on, it stays above other windows instead, full-screen ones included.
 
 In daily mode, the verse is seeded by the current date, so everyone reading the same translation gets the same verse on the same day.
 

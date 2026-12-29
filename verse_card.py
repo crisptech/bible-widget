@@ -1,5 +1,5 @@
 """The card on the desktop: it shows a verse, keeps its size and place, and stays behind other
-windows. What to show, and everything else the app does, is up to app_controller."""
+windows, or on top of them if the settings say so. What to show, and everything else the app does, is up to app_controller."""
 
 import sys
 import os
@@ -7,15 +7,15 @@ import html
 import re
 import time
 import logging
-from PySide6.QtWidgets import QWidget, QApplication, QVBoxLayout, QLabel, QFrame, QGraphicsOpacityEffect, QLayout
-from PySide6.QtGui import QFont, QPainter, QGuiApplication
+from PySide6.QtWidgets import QWidget, QApplication, QVBoxLayout, QLabel, QFrame, QGraphicsEffect, QLayout
+from PySide6.QtGui import QColor, QFont, QPainter, QGuiApplication, QPixmap
 from PySide6.QtCore import Qt, QTimer, QPoint, QRectF, QPropertyAnimation, QVariantAnimation, QEasingCurve, Signal
 import crash_log
-from app_style import card_font
-from settings import CARD_SIZES
+from app_style import card_font, letter_spacing
+from settings import CARD_CORNERS, CARD_SIZES
 from verses import is_rtl
 import themes
-from colors import muted_color, paint_card, rgba, separator_style
+from colors import luminance, muted_color, paint_card, rgba, separator_style
 
 MIN_VERSE_PT = 10
 REF_GAP, VERSE_GAP = 12, 16  # space above and below the separator
@@ -50,6 +50,51 @@ if sys.platform == "win32":
     WM_ENDSESSION = 0x0016
     DESKTOP_CLASSES = ("WorkerW", "Progman")
 
+    def front_window():
+        """The window in use, as (process id, window class), or None."""
+        window = _user32.GetForegroundWindow()
+        if not window:
+            return None
+        pid = wintypes.DWORD()
+        _user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
+        name = ctypes.create_unicode_buffer(64)
+        _user32.GetClassNameW(window, name, 64)
+        return pid.value, name.value
+
+
+ALIGN = {"left": Qt.AlignLeft | Qt.AlignAbsolute, "center": Qt.AlignHCenter, "right": Qt.AlignRight | Qt.AlignAbsolute}
+# The shadow behind the words: copies of them this far away, each a little of it
+_SHADOW_AT = [(x, y) for x in (-2, -1, 0, 1, 2) for y in (-1, 0, 1, 2, 3) if abs(x) + abs(y - 1) <= 2 and (x, y) != (0, 0)]
+_SHADOW_STRENGTH = 0.16
+
+
+class TextEffect(QGraphicsEffect):
+    """How the words are drawn while they come up, and with a shadow behind them."""
+
+    def __init__(self, label):
+        super().__init__(label)
+        self.opacity, self.shadow = 1.0, None  # the shadow's colour
+
+    def boundingRectFor(self, rect):
+        return rect.adjusted(-3, -3, 3, 4) if self.shadow else rect
+
+    def draw(self, painter):
+        at = QPoint()
+        words = self.sourcePixmap(Qt.LogicalCoordinates, at, QGraphicsEffect.PadToEffectiveBoundingRect)
+        if words.isNull():
+            return
+        if self.shadow:
+            dark = QPixmap(words)
+            tint = QPainter(dark)
+            tint.setCompositionMode(QPainter.CompositionMode_SourceIn)
+            tint.fillRect(dark.rect(), self.shadow)
+            tint.end()
+            painter.setOpacity(self.opacity * _SHADOW_STRENGTH)
+            for x, y in _SHADOW_AT:
+                painter.drawPixmap(at + QPoint(x, y), dark)
+        painter.setOpacity(self.opacity)
+        painter.drawPixmap(at, words)
+
 
 class VerseCard(QWidget):
     menu_requested = Signal(QPoint)  # right-clicked, at this place on the screen
@@ -67,7 +112,7 @@ class VerseCard(QWidget):
         # The bottom layer is managed by _set_layer instead.
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         if sys.platform != "win32":
-            self.setWindowFlag(Qt.WindowStaysOnBottomHint)
+            self.setWindowFlag(Qt.WindowStaysOnTopHint if settings.on_top else Qt.WindowStaysOnBottomHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
 
@@ -87,7 +132,7 @@ class VerseCard(QWidget):
         self._snap_anim = None
         self._fade = None
 
-        self._colors = themes.card_colors(settings)
+        self._colors = themes.widget_colors(settings)
         self._picture = None  # a painted theme's picture, and what it was painted for
         self._picture_key = None
         self._setup_fonts()
@@ -136,7 +181,7 @@ class VerseCard(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         if sys.platform == "win32" and not self._on_top:
-            QTimer.singleShot(0, lambda: self._set_layer(False))
+            QTimer.singleShot(0, lambda: self._set_layer(self._settings.on_top))
 
     def _watch_desktop(self):
         if not self.isVisible():
@@ -145,25 +190,19 @@ class VerseCard(QWidget):
         if _user32.IsIconic(hwnd):
             _user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
 
-        fg = _user32.GetForegroundWindow()
-        if fg:
-            pid = wintypes.DWORD()
-            _user32.GetWindowThreadProcessId(fg, ctypes.byref(pid))
-            if pid.value == os.getpid():
-                return  # our own menu or dialog has focus; leave the layer alone
-            buf = ctypes.create_unicode_buffer(64)
-            _user32.GetClassNameW(fg, buf, 64)
-            on_desktop = buf.value in DESKTOP_CLASSES
-        else:
-            on_desktop = False
-        want_top = on_desktop or time.monotonic() < self._peek_until
+        pid, name = front_window() or (0, "")
+        if pid == os.getpid():
+            return  # our own menu or dialog has focus; leave the layer alone
+        want_top = self._settings.on_top or name in DESKTOP_CLASSES or time.monotonic() < self._peek_until
         if want_top != self._on_top:
             self._set_layer(want_top)
 
     def apply_colors(self):
-        """Show the theme and colours in the settings."""
-        self._colors = themes.card_colors(self._settings)
+        """Show the theme, the colours and the rest of the look in the settings."""
+        self._colors = themes.widget_colors(self._settings)
         self._apply_label_styles()
+        if self._fade is None or self._fade.state() != QVariantAnimation.Running:
+            self._set_text_opacity(1.0)
         self.update()
 
     def apply_size_and_font(self):
@@ -176,6 +215,8 @@ class VerseCard(QWidget):
         self.ref_label.setStyleSheet(f"color: {rgba(muted_color(text))};")
         self.verse_label.setStyleSheet(f"color: {rgba(text)};")
         self.separator.setStyleSheet(separator_style(self._colors["separator"]))
+        for label in (self.ref_label, self.verse_label):
+            label.setAlignment(ALIGN[self._settings.text_align] | Qt.AlignVCenter)
 
     def bring_back(self):
         """Show the widget and lift it above other windows for a few seconds."""
@@ -189,6 +230,18 @@ class VerseCard(QWidget):
         else:
             self.raise_()
         self.place()
+
+    def set_on_top(self, enabled):
+        """Keep the card above other windows, or behind them."""
+        self._settings.on_top = bool(enabled)
+        self._settings.save()
+        if sys.platform == "win32":
+            self._set_layer(self._settings.on_top)
+        else:
+            shown = self.isVisible()
+            self.setWindowFlag(Qt.WindowStaysOnBottomHint, not enabled)
+            self.setWindowFlag(Qt.WindowStaysOnTopHint, bool(enabled))
+            self.setVisible(shown)  # changing its flags hides a window
 
     def set_snap(self, enabled):
         """Keep the card in the nearest corner, or wherever it is put."""
@@ -205,11 +258,11 @@ class VerseCard(QWidget):
         self.verse_font = card_font(self._settings.card_font, 26)
         self.verse_font.setWeight(QFont.Medium)
         # On the font rather than in the stylesheet so text measurement includes it
-        self.verse_font.setLetterSpacing(QFont.AbsoluteSpacing, 0.5)
+        self.verse_font.setLetterSpacing(QFont.AbsoluteSpacing, letter_spacing(self._settings.card_font, 0.5))
         self.ref_font = card_font(self._settings.card_font, 9)
         self.ref_font.setWeight(QFont.DemiBold)
         self.ref_font.setCapitalization(QFont.AllUppercase)
-        self.ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
+        self.ref_font.setLetterSpacing(QFont.AbsoluteSpacing, letter_spacing(self._settings.card_font, 1.5))
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -243,6 +296,7 @@ class VerseCard(QWidget):
         self.passage = None  # (reference, text) on show; the labels can hold trial text
 
         self._apply_label_styles()
+        self._set_text_opacity(1.0)
 
     # ----- The passage -----
 
@@ -268,15 +322,21 @@ class VerseCard(QWidget):
         self._fade.start()
 
     def _set_text_opacity(self, value):
+        shadow = None
+        if self._settings.text_shadow:  # dark behind light words, light behind dark ones
+            shadow = QColor(0, 0, 0) if luminance(self._colors["text"]) > 0.18 else QColor(255, 255, 255)
         for label in (self.ref_label, self.verse_label):
-            effect = label.graphicsEffect()
-            if value >= 1.0:
+            if value >= 1.0 and not shadow:
                 label.setGraphicsEffect(None)
-            else:
-                if effect is None:
-                    effect = QGraphicsOpacityEffect(label)
-                    label.setGraphicsEffect(effect)
-                effect.setOpacity(value)
+                continue
+            effect = label.graphicsEffect()
+            if effect is None:
+                effect = TextEffect(label)
+                label.setGraphicsEffect(effect)
+            if (effect.opacity, effect.shadow) != (value, shadow):
+                effect.opacity, effect.shadow = value, shadow
+                effect.updateBoundingRect()
+                effect.update()
 
     def redisplay(self):
         """Put the card's own passage back, after fits() measured others on it."""
@@ -368,8 +428,8 @@ class VerseCard(QWidget):
         so the plain text is kept for copying and measuring."""
         self._verse_text = text
         # Letter spacing pulls joined Arabic letters apart (and breaks ligatures such as الله)
-        self.verse_font.setLetterSpacing(QFont.AbsoluteSpacing, 0 if is_rtl(text) else 0.5)
-        self.ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 0 if is_rtl(ref) else 1.5)
+        self.verse_font.setLetterSpacing(QFont.AbsoluteSpacing, 0 if is_rtl(text) else letter_spacing(self._settings.card_font, 0.5))
+        self.ref_font.setLetterSpacing(QFont.AbsoluteSpacing, 0 if is_rtl(ref) else letter_spacing(self._settings.card_font, 1.5))
         self.verse_label.setFont(self.verse_font)
         self.ref_label.setFont(self.ref_font)
         self.ref_label.setText(ref)
@@ -482,7 +542,10 @@ class VerseCard(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # The card is inset (15, 10) from the window edge to leave room for its shadow
         rect = self.rect().adjusted(15, 10, -15, -10)
-        paint_card(painter, rect, self._colors["backdrop"], self._colors["shadow"])
+        backdrop = QColor(self._colors["backdrop"])
+        backdrop.setAlpha(max(1, backdrop.alpha()))  # where nothing at all is drawn, clicks go to the desktop
+        radius = CARD_CORNERS[self._settings.card_corners]
+        paint_card(painter, rect, backdrop, self._colors["shadow"], radius)
         if themes.is_painted(self._settings):
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawImage(QRectF(rect), self._theme_picture(rect.size()))
@@ -493,9 +556,10 @@ class VerseCard(QWidget):
         """The theme's picture for a card of this size, painted once and kept until something it
         depends on changes: the theme, the day or the verse, the size, or the screen's scaling."""
         reference = self.passage[0] if self.passage else ""
-        key = (self._settings.theme, themes.picture_seed(self._settings, reference), size, self.devicePixelRatioF())
+        key = (self._settings.theme, themes.picture_seed(self._settings, reference), size, self.devicePixelRatioF(),
+               CARD_CORNERS[self._settings.card_corners])
         if key != self._picture_key:
-            self._picture = themes.paint_picture(key[0], key[1], size, key[3])
+            self._picture = themes.paint_picture(key[0], key[1], size, key[3], key[4])
             self._picture_key = key
         return self._picture
 

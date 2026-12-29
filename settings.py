@@ -17,8 +17,14 @@ MODES = ("hourly", "daily", "random")
 VERSES = ("all", "known")  # any verse of the whole Bible, or the well-known passages only
 CORNERS = ("tl", "tr", "bl", "br")
 PLAIN = "plain"  # theme: the see-through card in your own colours
-THEMES = (PLAIN, "starry_night", "aurora", "sunrise", "ocean", "heavenly_light", "nebula", "bokeh")
+PICTURE = "picture"  # theme: a picture of your own
+THEMES = (PLAIN, PICTURE, "starry_night", "aurora", "sunrise", "ocean", "heavenly_light", "nebula", "bokeh")
 CARD_SIZES = {"small": 0.8, "normal": 1.0, "large": 1.25, "extra": 1.5}  # the widget, and the text in it
+CARD_CORNERS = {"square": 0, "slight": 8, "round": 16, "very": 30}  # how round the widget's corners are, in pixels
+TEXT_ALIGN = ("left", "center", "right")
+WINDOW_LOOKS = ("", "light", "dark", "sepia", "rose", "midnight", "forest", "plum")  # "": light or dark as Windows is set
+MENU_LOOKS = ("", "app", "own")  # the right-click menus: as Windows is set, like the app's windows, in your own colours
+MENU_SIZES = (0, 8, 9, 10, 11, 12, 14, 16, 18, 20)  # points; 0 is the usual size
 READING_SIZES = (9, 10, 11, 13, 15, 18, 21, 25, 30)  # points, in the Bible window
 LISTEN_SPEEDS = {"slow": 0.8, "normal": 1.0, "fast": 1.25, "faster": 1.5}  # how fast it is read aloud
 READERS = {"hays": "Barry Hays", "souer": "Bob Souer", "gilbert": "Jordan Scott Gilbert"}  # recorded, a person each
@@ -51,7 +57,7 @@ def _is_names(value):
     return isinstance(value, list) and len(value) <= 3 and all(isinstance(v, str) for v in value)
 
 
-def _is_font(value):
+def is_font(value):
     return isinstance(value, str) and re.fullmatch(r"[^'\"\\;{}]{0,100}", value) is not None  # one that is not installed is passed over
 
 
@@ -70,15 +76,25 @@ FIELDS = {
     "corner": ("tr", lambda v: v in CORNERS),
     "screen": ("", lambda v: isinstance(v, str)),
     "snap": (True, lambda v: isinstance(v, bool)),
+    "on_top": (False, lambda v: isinstance(v, bool)),  # above other windows, instead of behind them
     "free_position": (None, _is_position),
     "colors": ({}, _is_colors),
     "theme": (PLAIN, lambda v: v in THEMES),
     "theme_changes": ("daily", lambda v: v in THEME_CHANGES),
     "theme_picture": (0, lambda v: type(v) is int and 0 <= v < 10 ** 9),  # which of its pictures, counted
     "card_size": ("normal", lambda v: v in CARD_SIZES),
-    "card_font": ("", _is_font),  # "": the app's own choice
+    "card_font": ("", is_font),  # "": the app's own choice
+    "card_corners": ("round", lambda v: v in CARD_CORNERS),
+    "card_shadow": (True, lambda v: isinstance(v, bool)),
+    "text_align": ("center", lambda v: v in TEXT_ALIGN),
+    "text_shadow": (False, lambda v: isinstance(v, bool)),  # behind the words on the widget
+    "window_look": ("", lambda v: v in WINDOW_LOOKS),
+    "menu_look": ("", lambda v: v in MENU_LOOKS),
+    "menu_colors": ({}, _is_colors),
+    "menu_font": ("", is_font),
+    "menu_size": (0, lambda v: type(v) is int and v in MENU_SIZES),
     "reading_bible": ("", lambda v: isinstance(v, str)),  # the one last chosen in the Read tab, for the plans
-    "reading_font": ("", _is_font),
+    "reading_font": ("", is_font),
     "reading_size": (READING_SIZE, lambda v: type(v) is int and v in READING_SIZES),
     "listen_speed": ("normal", lambda v: v in LISTEN_SPEEDS),
     "listen_reader": ("", lambda v: v in ("", WINDOWS_VOICE, *READERS)),  # "": not chosen yet, so Listen asks

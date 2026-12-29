@@ -387,6 +387,28 @@ R.check("Settings: snapping off keeps the card where it is", Settings().snap is 
         and Settings().free_position == [w.card.x(), w.card.y()], Settings().free_position)
 sw.snap.setChecked(True)
 R.check("...and on again", Settings().snap is True)
+import verse_card
+layers, real_layer, real_front = [], w.card._set_layer, verse_card.front_window
+w.card._set_layer = lambda on_top: (layers.append(on_top), setattr(w.card, "_on_top", on_top))
+w.card._peek_until = 0
+R.check("Settings: the widget is not always on top unless you say so", Settings().on_top is False
+        and not sw.on_top.isChecked())
+verse_card.front_window = lambda: (1, "Notepad")  # another program is in front
+try:
+    w.card.show(); w.card.real_watch_desktop(); layers.clear()
+    sw.on_top.setChecked(True)
+    R.check("Settings: Always on Top lifts it at once, and is saved", layers == [True] and Settings().on_top is True, layers)
+    for _ in range(3):
+        w.card.real_watch_desktop()
+    R.check("...it stays there with another program in front", layers == [True] and w.card._on_top, layers)
+    w.card.hide(); layers.clear(); w.card._on_top = False; w.card.show(); qt.processEvents()
+    R.check("...and when it is shown again or started", layers == [True], layers)
+    layers.clear(); sw.on_top.setChecked(False)
+    R.check("...turned off, it goes behind other windows at once", layers == [False] and Settings().on_top is False, layers)
+    verse_card.front_window = lambda: (1, "WorkerW"); w.card.real_watch_desktop()
+    R.check("...and still rises above the desktop", layers == [False, True], layers)
+finally:
+    w.card._set_layer, verse_card.front_window = real_layer, real_front
 sw.auto_update.setChecked(False)
 R.check("Settings: automatic update checks can be turned off", Settings().auto_update is False)
 sw.auto_update.setChecked(True)
@@ -401,7 +423,7 @@ finally:
 R.check("Settings: a picked colour reaches the card, the button and the file", "rgba(255, 0, 0, 128)" in w.card.verse_label.styleSheet()
         and "rgba(255, 0, 0, 128)" in sw.swatches["text"].styleSheet() and Settings().colors == {"text": "#80ff0000"},
         (w.card.verse_label.styleSheet(), Settings().colors))
-next(b for b in sw.findChildren(QPushButton) if b.text() == "Reset to Defaults").click()
+next(b for b in sw.color_options.findChildren(QPushButton) if b.text() == "Reset to Defaults").click()
 R.check("...and Reset to Defaults puts it back", "rgba(255, 255, 255, 255)" in w.card.verse_label.styleSheet()
         and Settings().colors == {}, w.card.verse_label.styleSheet())
 w.open_settings("about")
@@ -641,7 +663,7 @@ R.check("opening the same prayer twice shows one window",
         sum(p._prayer_id == "magnificat" for p in w._prayer_windows) == 1, len(w._prayer_windows))
 w.set_language("de"); qt.processEvents()
 R.check("a new menu language: Settings is shown in it", w._settings_window is not None
-        and w._settings_window.nav.item(4).text() == get_string("About", "de"), w._settings_window)
+        and w._settings_window.nav.item(w._settings_window.nav.count() - 1).text() == get_string("About", "de"), w._settings_window)
 R.check("...and the open prayer", [p._lang for p in w._prayer_windows] == ["de"]
         and w._prayer_windows[0].amen_button.text() == get_string("Amen", "de"),
         [(p._lang, p.amen_button.text()) for p in w._prayer_windows])

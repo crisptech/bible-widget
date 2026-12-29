@@ -93,6 +93,8 @@ def isolate_widget():
         startup.real_repair = startup.repair
     startup.repair = lambda: None  # never touch the Startup folder
     import verse_card
+    if not hasattr(verse_card.VerseCard, "real_watch_desktop"):  # kept for the test of the layers
+        verse_card.VerseCard.real_watch_desktop = verse_card.VerseCard._watch_desktop
     verse_card.VerseCard._watch_desktop = lambda self: None
     import app_controller
     return app_controller

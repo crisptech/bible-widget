@@ -19,7 +19,7 @@ JOBS = max(1, min(6, (os.cpu_count() or 2) // 2))  # leaves the computer usable 
 
 
 # These take longest: started first, so none of them is left running alone at the end
-SLOW = ("test_verses.py", "test_bible_texts.py", "test_crash_log.py", "test_share_image.py", "test_scripts.py")
+SLOW = ("test_verses.py", "test_bible_texts.py", "test_share_image.py", "test_looks.py", "test_crash_log.py", "test_scripts.py")
 
 
 def run_file(name):

@@ -1,5 +1,28 @@
 # Changelog
 
+## v3.3.0 (2026-12-29)
+
+### Added
+- **Always on Top**: keep the verse above your other windows instead of behind them. Turn it on in Settings → General. It is off unless you choose it.
+- **Your own picture behind the verse**: My Picture in Settings → Appearance. A JPEG, PNG, WebP or BMP picture is copied and darkened just enough to read the verse on all of it, whatever is in it. The original is only read. Save as Image uses it too.
+- **More looks for the widget**: square, slightly rounded, rounded or very rounded corners, with or without a shadow around it, and a slider for how see-through the plain card is. The words can stand left, in the center or right, and can have a shadow behind them, which helps on a card you can see through.
+- **Your own menus**: the right-click menus of the tray icon and the widget can have your colors, any font and nine text sizes, in the new page Settings → Menus and Windows. If the color you choose for the words can't be read on the others, black or white is used there, and Settings says so.
+- **Colors for the windows**: Light, Dark, Sepia, Rose, Midnight, Forest and Plum for Settings, the Bible window and the others, or as Windows is set, as before.
+- **A dyslexia-friendly font**: OpenDyslexic comes with the app and is first in the font lists for the widget, the Bible text and the menus. It has the letters of 30 of the 36 Bibles; the Arabic, Persian, Hebrew, Hindi, Japanese and Tamil ones keep their usual font.
+- **Any font on your PC**: the font lists have every font installed in Windows, also those you added yourself, each written in itself. Those that suit a long text come first.
+
+### Changed
+- What belongs to Listen has a page of its own in Settings.
+
+### Proof
+- **Your picture stays readable**: on a white, a yellow and turquoise, and a bright sky picture, every pixel behind the verse is dark enough (a contrast of at least 4.5 to 1, the least that counts as readable). A test of 20 menu looks, in the menu styles of Windows 10 and 11, dark and light, finds no unreadable words either.
+- **Settings fits a 1366x768 screen** on every page, in all 29 menu languages.
+- **OpenDyslexic has the letters it needs**: checked in a verse from each of the 36 Bibles; the six named above are the only ones without.
+- **Nothing slower**: the widget starts in 0.41 s (3.2.1: 0.42 s, both measured in turns on the same PC) and uses 41.5 MB of its own memory (3.2.1: 41.7 MB), with no measurable processor time while it sits there.
+- **Size**: the download is 82.2 MB (was 81.3 MB) and the installer 61.5 MB (was 60.8 MB): the font, and what opens JPEG and WebP pictures.
+- **Updating** from 3.2.1 keeps your files unchanged, and all 15 update scenarios pass.
+- 1,436 checks in the test suite pass (1,332 in the last version), 0 fail.
+
 ## v3.2.1 (2026-12-28)
 
 ### Fixed

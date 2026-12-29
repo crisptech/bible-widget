@@ -217,6 +217,20 @@ def _never_readable(colors):
     return max(card_contrast(colors, c) for c in _EXTREMES) < MIN_CONTRAST
 
 
+def _paint_own_picture(image, card, colors, picture):
+    """Your own picture as the background, with the card as dark as the verse needs on it."""
+    p = QPainter(image)
+    p.drawImage(QRectF(0, 0, WIDTH, HEIGHT), picture)
+    p.end()
+    behind = _samples(image, card, 96, 48)
+    colors = dict(colors, backdrop=QColor(colors["backdrop"]))
+    while True:
+        contrast, score = _readability(colors, behind)
+        if score >= 1 or colors["backdrop"].alpha() == 255:
+            return colors, contrast
+        colors["backdrop"].setAlpha(min(255, colors["backdrop"].alpha() + 15))
+
+
 def _paint_readable_background(image, card, colors, seed=None, style=None):
     """Paint backgrounds until the verse (4.5:1) and its reference (3:1) are readable on one.
     The user's colours are kept when one of a few backgrounds suits them; otherwise the default
@@ -262,13 +276,18 @@ def _footer_color(image, rect):
     return light, score(light, backed), FOOTER_BACKING
 
 
-def render_card(ref, text, translation_name, colors, seed=None, style=None):
+def render_card(ref, text, translation_name, colors, seed=None, style=None, picture=None):
     """Draw the share card: 1600x900 logical at device pixel ratio 2 (3200x1800 pixels).
     `colors` is the dict from colors.get_colors(). The background is new every time unless a
-    `seed` (and `style`) is given; the PNG's "Background" text records which one was used."""
+    `seed` (and `style`) is given, or a `picture` of your own (a QImage of the whole size); the PNG's
+    "Background" text records which one was used."""
     image = _new_image()
     lay = card_layout(ref, text, colors, image)
-    used, style, seed, contrast = _paint_readable_background(image, lay.card, colors, seed, style)
+    if picture is not None:
+        colors, contrast = _paint_own_picture(image, lay.card, colors, picture)
+        used, style, seed = colors, "picture", 0
+    else:
+        used, style, seed, contrast = _paint_readable_background(image, lay.card, colors, seed, style)
     if used is not colors:  # fell back to the default colours: same sizes, new text colour
         lay = card_layout(ref, text, used, image)
     colors = used

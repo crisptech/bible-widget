@@ -8,8 +8,9 @@ import datetime
 import logging
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices
-from PySide6.QtCore import Qt, QEvent, QObject, QPoint, QRect, QTimer, Signal, QUrl
+from PySide6.QtCore import Qt, QEvent, QObject, QPoint, QRect, QSize, QTimer, Signal, QUrl
 import app_style
+import own_picture
 import paths
 import settings
 import startup
@@ -18,6 +19,7 @@ import crash_log
 import updater
 import well_known
 from paths import data_path, folder_writable
+from settings import PICTURE
 from version import VERSION
 from notes import Notes
 from plans import Progress, days, label
@@ -277,6 +279,24 @@ class AppController(QObject):
         self.card.apply_colors()
         for window in self._prayer_windows:
             window._apply_colors()
+
+    def set_look(self, **values):
+        """Settings for how the widget, the menus or the windows look, shown at once."""
+        for name, value in values.items():
+            setattr(self.settings, name, value)
+        self.settings.save()
+        if "window_look" in values:
+            app_style.apply(QApplication.instance())
+            if self._verses_window is not None:
+                self._verses_window._recolor()
+        if any(name.startswith(("window", "menu")) for name in values):
+            self._rebuild_menu()
+        else:
+            self.apply_colors()
+
+    def show_menu(self, pos):
+        """The tray menu, to see how it looks."""
+        self._menu.popup(pos)
 
     def set_card(self, size=None, font=None):
         """The size of the widget with its text, and its font; the prayers follow."""
@@ -676,11 +696,15 @@ class AppController(QObject):
     def _draw_and_save(self, ref, text, abbr):
         """Draw the card and copy it to the clipboard here; the PNG file is written on a worker
         thread (the slow part), so the widget never freezes. Returns the thread."""
-        from share_image import render_card, copy_to_clipboard
+        from share_image import render_card, copy_to_clipboard, WIDTH, HEIGHT, PIXEL_RATIO
         try:
-            # On a painted theme, a picture of that theme, though not the same one: each image is new
+            # On a painted theme, a picture of that theme, though not the same one: each image is new. Or your own
             style = self.settings.theme if themes.is_painted(self.settings) else None
-            image = render_card(ref, text, get_translation_name(abbr), themes.card_colors(self.settings), style=style)
+            picture = None
+            if style == PICTURE:
+                style, picture = None, own_picture.cover(QSize(WIDTH, HEIGHT) * PIXEL_RATIO)
+            image = render_card(ref, text, get_translation_name(abbr), themes.card_colors(self.settings), style=style,
+                                picture=picture)
         except Exception:
             log.exception("Could not make the verse image")
             self._notify(self.tr("Could not save the image"))

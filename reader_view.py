@@ -55,6 +55,8 @@ class ChapterText(QTextEdit):
         c = app_style.colors()
         body = QTextCharFormat()
         body.setFontFamilies(app_style.reading_fonts(self._settings.reading_font))
+        if self._settings.reading_font == app_style.DYSLEXIC:
+            body.setFontHintingPreference(QFont.PreferNoHinting)  # see app_style.even
         body.setFontPointSize(self._settings.reading_size)
         body.setForeground(QColor(c["text"]))
         number = QTextCharFormat(body)

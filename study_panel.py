@@ -3,6 +3,7 @@ and your note on it."""
 
 import html
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QLabel, QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QTextBrowser, QVBoxLayout, QWidget
 )
@@ -115,11 +116,16 @@ class StudyPanel(QWidget):
         """Text in proportion to that of the chapter; the Bibles compared, in its font."""
         settings = self._controller.settings
         times = min(settings.reading_size / READING_SIZE, 1.6)  # the panel is narrow
-        chosen = f"'{settings.reading_font}', " if settings.reading_font else ""
+        families = app_style.reading_fonts(settings.reading_font)
+        font = app_style.even(QFont(), settings.reading_font)
+        font.setFamilies(families)
+        font.setPointSize(round(11 * times))
+        sheet = f"font-size: {round(11 * times)}pt; font-family: {', '.join(repr(name) for name in families)};"
         self.related.setStyleSheet(f"font-size: {round(10 * times)}pt;")
         self.note.setStyleSheet(f"font-size: {round(10 * times)}pt;")
         for text in self.texts:
-            text.setStyleSheet(f"font: {round(11 * times)}pt {chosen}'Sitka', 'Georgia', 'Segoe UI';")
+            text.setStyleSheet(sheet)  # or the window's own wins
+            text.setFont(font)  # what a sheet can't say, see app_style.even
 
     @staticmethod
     def _page(*widgets):

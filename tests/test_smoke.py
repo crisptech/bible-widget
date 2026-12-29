@@ -125,7 +125,8 @@ open(os.path.join(fake_root, "bibles", "zz_unlicensed.JSON"), "w").close()
 real_root, build.ROOT = build.ROOT, fake_root
 try:
     caps = [p for p in build.check_bible_licenses() if "zz_unlicensed" in p]
-    os.makedirs(os.path.join(fake_root, "prayers")); os.makedirs(os.path.join(fake_root, "screenshots")); os.makedirs(os.path.join(fake_root, "study"))
+    for folder in set(build.SHIPPED_DATA) - {"bibles"}:
+        os.makedirs(os.path.join(fake_root, folder))
     caps_shipped = [n for _, n in build.data_files() if "zz_" in n]
 finally:
     build.ROOT = real_root
@@ -151,11 +152,11 @@ finally:
     build.ROOT = real_root
     shutil.rmtree(fake_root, ignore_errors=True)
 R.check("the download ships no junk from the data folders", not any(
-    j in s for s in shipped for j in ("Thumbs", "Desktop", "notes.txt", "edited", "old")), [s for s in shipped if not s.endswith((".json", ".png"))])
+    j in s for s in shipped for j in ("Thumbs", "Desktop", "notes.txt", "edited", "/old")), [s for s in shipped if not s.endswith((".json", ".png"))])
 R.check("...but every Bible, the study files, the prayers and the README's screenshots",
         sum(s.startswith("bibles/") for s in shipped) == 38 and "prayers/prayers.json" in shipped
         and {"study/verse_map.json", "study/cross_references.txt", "study/well_known.txt", "study/chapter_lengths.txt"} <= set(shipped)
-        and sum(s.startswith("screenshots/") for s in shipped) == 12, len(shipped))
+        and sum(s.startswith("screenshots/") for s in shipped) == 13 and "fonts/OpenDyslexic-Regular.otf" in shipped, len(shipped))
 R.check("no translation that was taken out is shipped",
         not {"pt_nvi", "pt_acf", "pt_aa", "zh_ncv", "fi_pr", "fr_apee", "de_schlachter", "ko_ko",
              "zh_cuv", "ro_cornilescu"} & {a for a, _, _ in translations})

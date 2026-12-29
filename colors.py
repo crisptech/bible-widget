@@ -61,6 +61,20 @@ def contrast_ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def mix(a, b, share):
+    """The colour between `a` and `b`, with this share (0 to 1) of `b`."""
+    a, b = QColor(a), QColor(b)
+    return QColor(*(round(x + (y - x) * share) for x, y in
+                    ((a.red(), b.red()), (a.green(), b.green()), (a.blue(), b.blue()))))
+
+
+def readable_on(background, text):
+    """`text` if it can be read on this background, or else black or white, one of which always can."""
+    if contrast_ratio(text, background) >= MIN_CONTRAST:
+        return QColor(text)
+    return max((QColor(0, 0, 0), QColor(255, 255, 255)), key=lambda c: contrast_ratio(c, background))
+
+
 def rgba(color):
     """Stylesheet colour that keeps the alpha channel (QColor.name() drops it)."""
     return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"
@@ -104,12 +118,13 @@ def get_colors():
     return colors
 
 
-def set_color(key, color):
+def set_color(key, color, save=True):
     if key not in VALID_KEYS:
         raise ValueError(f"Invalid color key: {key}")
     s = settings.current()
     s.colors = {**s.colors, key: color.name(QColor.NameFormat.HexArgb)}
-    s.save()
+    if save:
+        s.save()
 
 
 def reset_colors(keys):

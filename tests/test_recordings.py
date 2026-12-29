@@ -280,7 +280,7 @@ R.check("not offered in another language", reader._speech.playing and reader.per
 reader.stop_listening()
 
 # ----- Settings -----
-w.open_settings("text")
+w.open_settings("listen")
 sw = w._settings_window
 R.check("the readers in Settings", [sw.listen_reader.itemText(i) for i in range(sw.listen_reader.count())]
         == [*settings.READERS.values(), "Windows' voice"] and sw.listen_reader.currentData() == settings.DEFAULT_READER)

@@ -1,6 +1,6 @@
 """Themes: what the card on the desktop is painted on. Plain is the see-through card in your own
-colours; the others paint a picture from backgrounds.py behind white text, darkened just enough
-that the verse and its reference stay readable on every picture."""
+colours; the others put a picture behind white text, one from backgrounds.py or your own, darkened
+just enough that the verse and its reference stay readable on all of it."""
 
 import functools
 import hashlib
@@ -9,9 +9,10 @@ import datetime
 from PySide6.QtCore import Qt, QRectF, QSize
 from PySide6.QtGui import QColor, QColorSpace, QFont, QImage, QLinearGradient, QPainter
 from colors import DEFAULT_COLORS, get_colors, muted_color, luminance, over, contrast_ratio, MIN_CONTRAST, REF_CONTRAST
-from settings import PLAIN
+from settings import CARD_CORNERS, PICTURE, PLAIN
+import own_picture
 
-THEMES = ((PLAIN, "Plain"), ("starry_night", "Starry Night"), ("aurora", "Aurora"), ("sunrise", "Sunrise"),
+THEMES = ((PLAIN, "Plain"), (PICTURE, "My Picture"), ("starry_night", "Starry Night"), ("aurora", "Aurora"), ("sunrise", "Sunrise"),
           ("ocean", "Ocean"), ("heavenly_light", "Heavenly Light"), ("nebula", "Nebula"), ("bokeh", "Soft Lights"))
 CHANGES = (("daily", "Every day"), ("verse", "With every verse"), ("same", "Never"))
 
@@ -27,7 +28,8 @@ _GREY_SCALE = (16 / 32) / 0.7152
 
 
 def is_painted(settings):
-    return settings.theme != PLAIN
+    """Whether there is a picture behind the verse. Not with a picture of your own that is not chosen yet, or gone."""
+    return settings.theme != PLAIN and (settings.theme != PICTURE or own_picture.stamp() is not None)
 
 
 def card_colors(settings):
@@ -35,9 +37,19 @@ def card_colors(settings):
     return {k: QColor(v) for k, v in DEFAULT_COLORS.items()} if is_painted(settings) else get_colors()
 
 
+def widget_colors(settings):
+    """The same, with the shadow around the card only if you want one."""
+    colors = card_colors(settings)
+    if not settings.card_shadow:
+        colors["shadow"] = QColor(0, 0, 0, 0)
+    return colors
+
+
 def picture_seed(settings, reference, today=None, theme=None):
     """Which picture of the theme to paint. Worked out from what it depends on rather than kept, so
     a restart (or going Back to a verse) shows the same picture again."""
+    if (theme or settings.theme) == PICTURE:
+        return own_picture.stamp() or 0
     depends_on = {"daily": lambda: (today or datetime.date.today()).isoformat(),
                   "verse": lambda: reference,
                   "same": lambda: "same"}[settings.theme_changes]()
@@ -122,10 +134,13 @@ def paint_picture(style, seed, size, ratio=1.0, radius=16):
     picture = blank(QImage.Format_RGB32)
     p = QPainter(picture)
     p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-    scale = size.width() / CANVAS_W
-    p.scale(scale, scale)
-    paint_background(p, CANVAS_W, size.height() / scale, seed, style)
-    p.resetTransform()
+    if style == PICTURE:
+        p.drawImage(area, own_picture.cover(pixels))
+    else:
+        scale = size.width() / CANVAS_W
+        p.scale(scale, scale)
+        paint_background(p, CANVAS_W, size.height() / scale, seed, style)
+        p.resetTransform()
     veil = shade(p, area, picture)
     p.end()
     card = blank(QImage.Format_ARGB32_Premultiplied)
@@ -143,14 +158,16 @@ def paint_picture(style, seed, size, ratio=1.0, radius=16):
 
 def thumbnail(theme, settings, reference, size, ratio=1.0):
     """A small card in this theme, with a sample of its text colour, for the gallery in Settings."""
-    if theme == PLAIN:
+    radius = min(CARD_CORNERS[settings.card_corners] * size.width() / 384, size.height() / 2)  # as on a card this wide
+    empty = theme == PICTURE and own_picture.stamp() is None
+    if theme == PLAIN or empty:
         colors = get_colors()
         card = QImage(size * ratio, QImage.Format_ARGB32_Premultiplied)
         card.setDevicePixelRatio(ratio)
         card.fill(Qt.transparent)
     else:
         colors = DEFAULT_COLORS
-        card = paint_picture(theme, picture_seed(settings, reference, theme=theme), size, ratio, radius=6)
+        card = paint_picture(theme, picture_seed(settings, reference, theme=theme), size, ratio, radius=radius)
     area = QRectF(0, 0, size.width(), size.height())
     p = QPainter(card)
     p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
@@ -161,11 +178,15 @@ def thumbnail(theme, settings, reference, size, ratio=1.0):
         p.setPen(Qt.NoPen)
         for brush in (desktop, colors["backdrop"]):
             p.setBrush(brush)
-            p.drawRoundedRect(area, 6, 6)
+            p.drawRoundedRect(area, radius, radius)
+    if empty:
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(128, 128, 128, 90))
+        p.drawRoundedRect(area, radius, radius)
     font = QFont("Segoe UI")
     font.setPixelSize(round(size.height() * 0.3))
     p.setFont(font)
-    p.setPen(colors["text"])
-    p.drawText(area, Qt.AlignCenter, "Aa")
+    p.setPen(QColor(128, 128, 128) if empty else colors["text"])
+    p.drawText(area, Qt.AlignCenter, "+" if empty else "Aa")
     p.end()
     return card

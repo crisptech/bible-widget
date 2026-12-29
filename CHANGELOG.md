@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.2.1 (2026-12-28)
+
+### Fixed
+- **The menus can be read on Windows 10 in dark mode.** Since 3.2.0 their words were white on a light menu. The menus there now have the app's own dark or light colors. Windows 11 was not affected and looks the same as before.
+
+### Proof
+- The contrast between the words and the menu was 1.1 to 1 in Windows 10's menu style with dark mode on, and is now 11.1 to 1 (4.5 is the least that counts as readable). The lowest of the other three (Windows 10 light, Windows 11 dark and light) is 16.7 to 1.
+- A new test draws the menus in both styles, dark and light. It fails with 3.2.0 and passes now.
+
 ## v3.2.0 (2026-12-27)
 
 ### Added

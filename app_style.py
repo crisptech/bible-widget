@@ -124,20 +124,31 @@ QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 """
 
 
-def _menu_style():
-    """The style Windows' version has, which apply() replaces for everything but menus."""
-    app = QApplication.instance()
-    return QStyleFactory.create(getattr(app, "_bible_widget_style", app.style().name()))
+# Where Windows does not draw the menus itself
+_MENU_SHEET = """
+QMenu {{ background: {raised}; color: {text}; border: 1px solid {line}; padding: 5px; }}
+QMenu::item {{ padding: 6px 26px; border-radius: 4px; }}
+QMenu::item:selected {{ background: {hover}; }}
+QMenu::item:disabled {{ color: {muted}; }}
+QMenu::separator {{ height: 1px; background: {line}; margin: 5px 8px; }}
+"""
+
+
+def _windows_menus():
+    """Whether Windows' own menus are used: only Windows 11's. Those of Windows 10 stay light in
+    dark mode, where the words on them are white."""
+    return getattr(QApplication.instance(), "_bible_widget_style", "") == "windows11"
 
 
 class Menu(QMenu):
-    """A menu as Windows draws them: rounded and in its colours on Windows 11."""
+    """A menu as Windows 11 draws them, rounded and in its colours; before it, in the app's."""
 
     def __init__(self, *args):
         super().__init__(*args)
-        style = _menu_style()
-        style.setParent(self)
-        self.setStyle(style)
+        if _windows_menus():
+            style = QStyleFactory.create("windows11")
+            style.setParent(self)
+            self.setStyle(style)
 
     def addMenu(self, title):
         menu = Menu(title, self)
@@ -154,7 +165,7 @@ def apply(app):
     c = colors()
     app.setPalette(_palette(c))
     app.setPalette(_palette({**c, "text": "#ffffff" if is_dark() else "#000000"}), "QMenu")
-    app.setStyleSheet(_SHEET.format(**c))
+    app.setStyleSheet((_SHEET if _windows_menus() else _SHEET + _MENU_SHEET).format(**c))
 
 
 class Bar(QWidget):

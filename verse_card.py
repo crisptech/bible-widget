@@ -294,17 +294,19 @@ class VerseCard(QWidget):
         layout.addWidget(self.verse_label)
         self._verse_text = ""
         self.passage = None  # (reference, text) on show; the labels can hold trial text
+        self.blanked = None  # what it looks like with blanks, for a verse being learned
 
         self._apply_label_styles()
         self._set_text_opacity(1.0)
 
     # ----- The passage -----
 
-    def show_passage(self, ref, text):
-        """Show a passage as large as fits; a very long one makes the card taller."""
+    def show_passage(self, ref, text, blanked=None):
+        """Show a passage as large as fits; a very long one makes the card taller. `blanked`: what to show
+        of it (HTML) while it is being learned by heart; `passage` is all of it all the same."""
         new = self.passage is not None and self.passage != (ref, text)
-        self.passage = (ref, text)
-        self._set_passage(ref, text)
+        self.passage, self.blanked = (ref, text), blanked
+        self._set_passage(ref, text, blanked)
         self._fit_text_size()
         if new and self.isVisible():
             self._fade_in()
@@ -341,7 +343,7 @@ class VerseCard(QWidget):
     def redisplay(self):
         """Put the card's own passage back, after fits() measured others on it."""
         if self.passage is not None:
-            self.show_passage(*self.passage)
+            self.show_passage(*self.passage, self.blanked)
 
     def fits(self, ref, text):
         """Would this passage fit the card at its normal size? Leaves it on the labels: call
@@ -423,7 +425,7 @@ class VerseCard(QWidget):
         geo, times = screen.geometry(), CARD_SIZES[self._settings.card_size]
         return int(geo.width() * 0.2 * times), int(geo.height() * 0.3 * times)
 
-    def _set_passage(self, ref, text):
+    def _set_passage(self, ref, text, blanked=None):
         """Show a passage. The verse label holds rich text for the line spacing,
         so the plain text is kept for copying and measuring."""
         self._verse_text = text
@@ -434,7 +436,7 @@ class VerseCard(QWidget):
         self.ref_label.setFont(self.ref_font)
         self.ref_label.setText(ref)
         self.verse_label.setText(
-            f'<div style="line-height: {VERSE_LINE_HEIGHT}%;">{html.escape(text)}</div>'
+            f'<div style="line-height: {VERSE_LINE_HEIGHT}%;">{blanked or html.escape(text)}</div>'
         )
 
     def _set_font_size(self, size, fw):

@@ -98,12 +98,12 @@ def buttons(tab):
     return [b.text() for b in page.findChildren(QPushButton)]
 
 
-R.check("Find buttons", buttons("find") == ["Search", "Show on Widget", "Read Chapter", "Add to Favorites", "Copy Verse",
-                                            "Save as Image"], buttons("find"))
-R.check("Favorites buttons", buttons("favorites") == ["Show on Widget", "Read Chapter", "Copy Verse", "Save as Image",
-                                                      "Remove"], buttons("favorites"))
+R.check("Find buttons", buttons("find") == ["Search", "Show on Widget", "Read Chapter", "Add to Favorites", "Learn This Verse",
+                                            "Copy Verse", "Save as Image"], buttons("find"))
+R.check("Favorites buttons", buttons("favorites") == ["Show on Widget", "Read Chapter", "Learn This Verse", "Copy Verse",
+                                                      "Save as Image", "Remove"], buttons("favorites"))
 R.check("History buttons", buttons("history") == ["Clear History", "Show on Widget", "Read Chapter", "Add to Favorites",
-                                                  "Copy Verse", "Save as Image"], buttons("history"))
+                                                  "Learn This Verse", "Copy Verse", "Save as Image"], buttons("history"))
 R.check("no button takes Enter", not any(b.autoDefault() or b.isDefault() for b in vw.findChildren(QPushButton)))
 
 # Keyboard: Enter shows the selected verse, Ctrl+C copies it
@@ -124,8 +124,8 @@ qt.processEvents()  # let the menu open, as it does before anyone can click it
 labels = [a.text() for a in vw._menu.actions()]
 vw._menu.close(); qt.processEvents()
 R.check("the window is active again after the menu", QApplication.activeWindow() is vw)
-R.check("right-click menu on Find", labels == ["Show on Widget", "Read Chapter", "Add to Favorites", "Copy Verse",
-                                                  "Save as Image"],
+R.check("right-click menu on Find", labels == ["Show on Widget", "Read Chapter", "Add to Favorites", "Learn This Verse",
+                                                  "Copy Verse", "Save as Image"],
         labels)
 
 # Add to favorites from Find, then Delete removes it on the Favorites tab
@@ -170,8 +170,8 @@ w.card.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Mouse, QPoint(10, 10
 qt.processEvents()
 menu = w._context_menu
 labels = [a.text().replace("&&", "&") for a in menu.actions() if not a.isSeparator()]
-R.check("right-click menu items", labels == ["Back", "Next Verse", "Add to Favorites", "Copy Verse", "Save as Image",
-                                             "Read Chapter", "Listen", "Find a Verse...", "Favorites & History...", "Settings..."], labels)
+R.check("right-click menu items", labels == ["Back", "Next Verse", "Add to Favorites", "Learn This Verse", "Copy Verse",
+                                             "Save as Image", "Read Chapter", "Listen", "Find a Verse...", "Favorites & History...", "Settings..."], labels)
 R.check("Back disabled with an empty history", not menu.actions()[0].isEnabled())
 menu.close()
 # The verse changes while the menu is open (the timer): Copy Verse still copies the one it was opened on
@@ -185,8 +185,8 @@ w._context_menu.close()
 R.check("right-click Copy Verse copies the verse the menu was opened on",
         QApplication.clipboard().text() == "Jesus wept.\nJohn 11:35 (KJV)", repr(QApplication.clipboard().text()))
 labels = [a.text() for a in w._menu.actions() if not a.isSeparator()]
-R.check("tray menu items", labels == ["Next Verse", "Copy Verse", "Bible...", "Reading Plan...", "Prayers", "Show Widget", "Settings...",
-                                      "Check for Updates", "Exit"], labels)
+R.check("tray menu items", labels == ["Next Verse", "Copy Verse", "Bible...", "Reading Plan...", "Learn by Heart...", "Prayers",
+                                      "Show Widget", "Settings...", "Check for Updates", "Exit"], labels)
 
 # ----- Notifications run their own action only -----
 calls = []
@@ -425,9 +425,9 @@ R.check("Settings: a picked colour reaches the card, the button and the file", "
         (w.card.verse_label.styleSheet(), Settings().colors))
 next(b for b in sw.color_options.findChildren(QPushButton) if b.text() == "Reset to Defaults").click()
 R.check("...and Reset to Defaults puts it back", "rgba(255, 255, 255, 255)" in w.card.verse_label.styleSheet()
-        and Settings().colors == {}, w.card.verse_label.styleSheet())
+        and Settings().colors == {"backdrop": "#96000000"}, w.card.verse_label.styleSheet())
 w.open_settings("about")
-R.check("About has the version and the stats", "Translation:" in sw.stats.text() and paths.APP_DIR != "", sw.stats.text()[:60])
+R.check("About has the version and the stats", sw.stats[0].text() == w.current()[0] and paths.APP_DIR != "", sw.stats[0].text())
 modes = []
 real_set, real_mode = startup.set_mode, startup.current_mode
 startup.set_mode, startup.current_mode = modes.append, lambda: modes[-1] if modes else None
@@ -454,6 +454,8 @@ source = "".join(open(os.path.join(paths.APP_DIR, n), encoding="utf-8").read() f
                  if n.endswith(".py") and n != "menu_strings.py")
 source += open(os.path.join(paths.APP_DIR, "prayers", "prayers.json"), encoding="utf-8").read()
 import re
+from settings import TOPICS
+source += "".join(f'"{name.capitalize()}"' for name in TOPICS)  # Settings makes their names so
 joined = re.sub(r'"\s*\n\s*"', "", source)
 unused = sorted(k for k in english if f'"{k}"' not in joined and f"'{k}'" not in joined)
 R.check("no menu string is left over", unused == [], unused)

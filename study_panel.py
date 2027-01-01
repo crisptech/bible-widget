@@ -54,6 +54,7 @@ class StudyPanel(QWidget):
         self.back_button.clicked.connect(self.back)
         self.back_button.hide()
         self.related = QTextBrowser()
+        self.related.setAccessibleName(tr("Related"))
         self.related.setOpenLinks(False)
         self.related.anchorClicked.connect(self._on_link)
         self.related.document().setDocumentMargin(12)
@@ -85,6 +86,7 @@ class StudyPanel(QWidget):
             self.texts.append(text)
         column.addStretch(1)
         scroll = QScrollArea()
+        scroll.setAccessibleName(tr("Compare"))
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -102,6 +104,7 @@ class StudyPanel(QWidget):
         self._timer.timeout.connect(self.save_note)
 
         self.tabs = QTabWidget()
+        self.tabs.tabBar().setAccessibleName(tr("Study"))
         self.tabs.addTab(related, tr("Related"))
         self.tabs.addTab(self._page(scroll), tr("Compare"))
         self.tabs.addTab(self._page(self.note_label, self.note), tr("Note"))
@@ -116,16 +119,24 @@ class StudyPanel(QWidget):
         """Text in proportion to that of the chapter; the Bibles compared, in its font."""
         settings = self._controller.settings
         times = min(settings.reading_size / READING_SIZE, 1.6)  # the panel is narrow
-        families = app_style.reading_fonts(settings.reading_font)
-        font = app_style.even(QFont(), settings.reading_font)
-        font.setFamilies(families)
-        font.setPointSize(round(11 * times))
-        sheet = f"font-size: {round(11 * times)}pt; font-family: {', '.join(repr(name) for name in families)};"
         self.related.setStyleSheet(f"font-size: {round(10 * times)}pt;")
         self.note.setStyleSheet(f"font-size: {round(10 * times)}pt;")
-        for text in self.texts:
-            text.setStyleSheet(sheet)  # or the window's own wins
-            text.setFont(font)  # what a sheet can't say, see app_style.even
+        for label in self.texts:
+            self._set_font(label, round(11 * times))
+
+    def _set_font(self, label, size=None):
+        """In a font that has the letters of what it says."""
+        chosen = self._controller.settings.reading_font
+        size = size or label.font().pointSize()
+        families = app_style.reading_fonts(chosen, label.text())
+        sheet = f"font-size: {size}pt; font-family: {', '.join(repr(name) for name in families)};"
+        if sheet == label.styleSheet():
+            return
+        font = app_style.even(QFont(), chosen)
+        font.setFamilies(families)
+        font.setPointSize(size)
+        label.setStyleSheet(sheet)  # or the window's own wins
+        label.setFont(font)  # what a sheet can't say, see app_style.even
 
     @staticmethod
     def _page(*widgets):
@@ -226,6 +237,7 @@ class StudyPanel(QWidget):
                 text = "\n".join(self._verse_text(other, *place) for place in found) or self._tr("Not in this Bible.")
             label.setProperty("muted", self._place is None)
             label.setText(text)
+            self._set_font(label)
             label.setLayoutDirection(Qt.RightToLeft if verses.is_rtl(text) else Qt.LeftToRight)
             label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 

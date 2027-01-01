@@ -8,7 +8,7 @@ import datetime
 import logging
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices
-from PySide6.QtCore import Qt, QEvent, QObject, QPoint, QRect, QSize, QTimer, Signal, QUrl
+from PySide6.QtCore import Qt, QEvent, QLocale, QObject, QPoint, QRect, QSize, QTime, QTimer, Signal, QUrl
 import app_style
 import own_picture
 import paths
@@ -19,9 +19,10 @@ import crash_log
 import updater
 import well_known
 from paths import data_path, folder_writable
-from settings import PICTURE
+from settings import PICTURE, TOPIC
 from version import VERSION
 from notes import Notes
+from learn import Learning, blanked_html
 from plans import Progress, days, label
 from verses import Favorites, VerseList
 from verse_card import VerseCard
@@ -68,6 +69,8 @@ class AppController(QObject):
         self.favorites = Favorites(data_path("favorites.json"), on_failed=self._favorites_not_saved)
         self.notes = Notes(data_path("notes.json"), on_failed=self._favorites_not_saved)
         self.plans = Progress(data_path("plan.json"), on_failed=self._favorites_not_saved)
+        self.learning = Learning(data_path("learn.json"), on_failed=self._favorites_not_saved)
+        self._learning_shown = None  # the entry of the verse on the widget, if it is there to be learned
         self.history = VerseList(data_path("history.json"), cap=HISTORY_SIZE)
         self._history_pos = 0  # 0 = the newest history entry; Back steps to older ones
         self._prayer_windows = []
@@ -81,7 +84,7 @@ class AppController(QObject):
 
         self.card = VerseCard(self.settings)
         self.card.menu_requested.connect(self._open_context_menu)
-        self.card.double_clicked.connect(lambda: self.has_passage() and self.open_verses("read", self.current()))
+        self.card.double_clicked.connect(self._on_double_click)
         self.card.screens_changed.connect(self._refit_prayers)
         self.card.system_changed.connect(self._refresh_tray_icon)
 
@@ -100,7 +103,7 @@ class AppController(QObject):
         QTimer.singleShot(READ_ONLY_CHECK_DELAY_MS, self._warn_if_read_only)
 
         try:
-            self.show_new_verse()
+            self._show_next()
         except Exception:
             # Never fail to start over one bad verse; the refresh timer tries again
             log.exception("Could not show the first verse")
@@ -149,6 +152,7 @@ class AppController(QObject):
         add(s("Copy Verse"), self.copy_verse)
         add(s("Bible") + "...", lambda: self.open_verses("read"))
         add(s("Reading Plan") + "...", lambda: self.open_verses("plan"))
+        add(s("Learn by Heart") + "...", lambda: self.open_verses("learn"))
         prayers_menu = menu.addMenu(s("Prayers"))
         for prayer_id, name in PRAYERS:
             action = QAction(s(name), prayers_menu)
@@ -212,13 +216,15 @@ class AppController(QObject):
         favorite = self.favorite_label(current)
         verse_actions = [
             menu.addAction(s(favorite)),
+            menu.addAction(s("Learn This Verse")),
             menu.addAction(s("Copy Verse")),
             menu.addAction(s("Save as Image")),
         ]
-        # All three act on the verse the menu was opened on, even if the verse changes meanwhile
+        # They all act on the verse the menu was opened on, even if the verse changes meanwhile
         verse_actions[0].triggered.connect(lambda: self.toggle_favorite(current))
-        verse_actions[1].triggered.connect(lambda: self.copy_verse(current))
-        verse_actions[2].triggered.connect(lambda: self.save_image(*current))
+        verse_actions[1].triggered.connect(lambda: self.learn(current))
+        verse_actions[2].triggered.connect(lambda: self.copy_verse(current))
+        verse_actions[3].triggered.connect(lambda: self.save_image(*current))
         for action in verse_actions:
             action.setEnabled(self.has_passage())  # nothing to keep while an error is showing
         menu.addSeparator()
@@ -263,6 +269,12 @@ class AppController(QObject):
         self.settings.verses = which
         self.settings.save()
         self.show_new_verse()
+
+    def set_show_learning(self, enabled):
+        self.settings.show_learning = bool(enabled)
+        self.settings.save()
+        if not enabled and self._learning_shown is not None:
+            self.show_new_verse()
 
     def set_reminder(self, at):
         """`at`: "08:30", or "" for none. It starts tomorrow if that time has passed today."""
@@ -318,6 +330,7 @@ class AppController(QObject):
         self.settings.save()
         if self._verses_window is not None:
             self._verses_window.reader.restyle()
+            self._verses_window.learn.restyle()
         if self._settings_window is not None:
             self._settings_window.reading_changed()
 
@@ -535,20 +548,38 @@ class AppController(QObject):
             text = current[1] if len(current[1]) <= REMINDER_LENGTH else current[1][:REMINDER_LENGTH].rsplit(" ", 1)[0] + "..."
             self._notify(f"{current[0]}\n{text}", lambda: self.open_verses("read", current))
 
+    def _on_double_click(self):
+        if self._learning_shown is not None:
+            self.open_verses("learn", self.current())
+        elif self.has_passage():
+            self.open_verses("read", self.current())
+
     def _on_timer(self):
         try:
-            self.show_new_verse()
+            self._show_next()
         finally:
             self._schedule_next()
 
     # ----- The verse on the card -----
 
+    def _show_next(self):
+        """When its time has come: a verse you are learning if one is due, or else a new verse. Never two of
+        them in a row, so that with many the widget still has others, unless there is one verse a day."""
+        entry = None
+        if self.settings.show_learning and (self._learning_shown is None or self.settings.mode == "daily"):
+            entry = self.learning.for_widget()
+        if entry is None:
+            return self.show_new_verse()
+        self.learning.was_shown(entry)
+        self._display(entry["ref"], entry["text"], entry["translation"], learning=entry)
+
     def show_new_verse(self, manual=False):
-        daily = self.settings.mode == "daily" and not manual
+        # After a verse to learn, Next Verse gives the verse of the day, which has not been shown yet
+        daily = self.settings.mode == "daily" and (not manual or self._learning_shown is not None)
         try:
-            known = self._well_known(daily) if self.settings.verses == "known" else None
-            if known:
-                ref, text, abbr = known
+            chosen = self._chosen_verse(daily)
+            if chosen:
+                ref, text, abbr = chosen
             elif daily:
                 ref, text, abbr = get_verse_of_the_day(self.translation, with_translation=True, fits=self.card.fits)
             else:
@@ -558,19 +589,28 @@ class AppController(QObject):
             raise
         self._display(ref, text, abbr)
 
-    def _well_known(self, daily):
+    def _chosen_verse(self, daily):
+        """One of the verses the widget is set to keep to; None: any verse, then."""
+        which = self.settings.verses
+        if which == "all":
+            return None
+        if which == "favorites":
+            return well_known.pick_favorite(self.favorites.entries, daily)
         abbr = self.translation or any_translation(daily)
-        found = well_known.pick(abbr, self.card.fits, daily) if abbr else None
-        return (*found, abbr) if found else None  # None: any verse, then
+        topic = which[len(TOPIC):] if which.startswith(TOPIC) else which
+        found = well_known.pick(abbr, self.card.fits, daily, topic) if abbr else None
+        return (*found, abbr) if found else None
 
-    def _display(self, ref, text, abbr, record=True):
-        """Show a passage. New passages go into history; Back replays history without recording."""
+    def _display(self, ref, text, abbr, record=True, learning=None):
+        """Show a passage. New passages go into history; Back replays history without recording.
+        `learning`: its entry, if it is shown to be learned, with the blanks of its step."""
+        self._learning_shown = learning
         self._error_shown = not abbr and ref == "Error"
         if self._error_shown:  # no Bible could be loaded: say so in the menu language
             log.warning("Nothing to show: %s", text)
             ref, text = "", self.tr("No verses found")
         self.shown_translation = abbr
-        self.card.show_passage(ref, text)
+        self.card.show_passage(ref, text, blanked_html(text, learning["step"], ref) if learning and learning["step"] else None)
         if self._settings_window is not None and self.settings.theme_changes == "verse":
             self._settings_window.verse_changed()
         self._quote_count += 1
@@ -618,6 +658,8 @@ class AppController(QObject):
         added = not self.favorites.contains(ref, abbr)
         saved = self.favorites.add(ref, text, abbr) if added else self.favorites.remove(ref, abbr)
         self._refresh_verses_window()
+        if self._settings_window is not None:
+            self._settings_window.favorites_changed()
         if saved:  # otherwise a notification has said that it could not be
             self._say_favorite(added, ref, over or self.card)
 
@@ -635,6 +677,29 @@ class AppController(QObject):
         if self._popup is None:
             self._popup = Popup()
         self._popup.say(message, over)
+
+    # ----- Learning by heart -----
+
+    def learn(self, passage):
+        """Put a (reference, text, translation) on the list of verses to learn, and practise it."""
+        if passage[2]:
+            self.learning.start(*passage)
+            self.open_verses("learn", passage)
+
+    def answer_learning(self, entry, knew):
+        shown = self._learning_shown
+        self.learning.answer(entry, knew)
+        self._refresh_verses_window()
+        if shown is not None and self.learning.entry(shown["ref"], shown["translation"]) is entry:
+            self.show_new_verse()  # it has had its turn on the widget
+
+    def stop_learning(self, passage):
+        self.learning.remove(passage[0], passage[2])
+        shown = self._learning_shown
+        if shown is not None and self.learning.entry(shown["ref"], shown["translation"]) is None:
+            self._learning_shown = None
+            self.card.show_passage(*self.card.passage)  # without its blanks
+        self._refresh_verses_window()
 
     # ----- The reading plan -----
 
@@ -851,37 +916,29 @@ class AppController(QObject):
 
     # ----- Stats -----
 
-    def stats_text(self):
-        now = datetime.datetime.now()
-        uptime = now - self._start_time
-        total_seconds = int(uptime.total_seconds())
-        hours, remainder = divmod(total_seconds, 3600)
-        minutes, seconds = divmod(remainder, 60)
-
-        next_refresh = now + datetime.timedelta(milliseconds=max(0, self._timer.remainingTime()))
-        next_time = next_refresh.strftime("%I:%M %p").lstrip("0")
-
+    def stats(self):
+        """(label, value) of what Settings tells about the widget."""
         books, verses = get_translation_info(self.shown_translation) if self.shown_translation else (0, 0)
-        translation = get_translation_name(self.shown_translation)
-        if self.translation is None:
-            translation += " (random)"
+        place = QLocale(self.menu_lang)
+        clock = lambda time: QLocale.system().toString(QTime(time.hour, time.minute), QLocale.ShortFormat)
+        due = datetime.datetime.now() + datetime.timedelta(milliseconds=max(0, self._timer.remainingTime()))
+        return [("Verse", self.current()[0]),
+                ("Translation", get_translation_name(self.shown_translation)),
+                ("Books", place.toString(books)),
+                ("Verses", place.toString(verses)),
+                ("Next Verse", clock(due)),
+                ("Verses shown", place.toString(self._quote_count)),
+                ("Running since", clock(self._start_time))]
 
-        return (
-            f"Version:        {VERSION}\n"
-            f"Current Quote:  {self.current()[0]}\n"
-            f"Translation:    {translation}\n"
-            f"Mode:           {self.settings.mode.capitalize()}\n"
-            f"Next refresh:   {next_time}\n"
-            f"Verses:         {verses}\n"
-            f"Books:          {books}\n"
-            f"Uptime:         {hours}h {minutes}m {seconds}s\n"
-            f"Quotes shown:   {self._quote_count}\n"
-            f"Widget size:    {self.card.width()} x {self.card.height()}\n"
-            f"Menu language:  {self.menu_lang}"
-        )
+    def stats_text(self):
+        """The same with what only matters for finding a problem, in English."""
+        lines = [(label, value) for label, value in self.stats()]
+        lines += [("Random", self.translation is None), ("Mode", self.settings.mode), ("Version", VERSION),
+                  ("Widget size", f"{self.card.width()} x {self.card.height()}"), ("Menu language", self.menu_lang)]
+        return "\n".join(f"{label + ':':<16}{value}" for label, value in lines)
 
     def _print_stats(self):
-        print("--- Bible Widget - Stats for Nerds ---")
+        print("--- Bible Widget ---")
         print(self.stats_text())
         print("---------------------------------------", flush=True)
 

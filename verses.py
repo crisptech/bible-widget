@@ -619,6 +619,21 @@ class SafeList(VerseList):
         return saved
 
 
+class ProgressList(SafeList):
+    """One whose entries go on changing: the time of the last change is in "at"."""
+
+    @staticmethod
+    def _changed(entry):
+        entry["at"] = datetime.datetime.now().isoformat(timespec="microseconds")
+
+    def _put_back(self, saved):
+        for e in saved:  # the file could not be written the last time: the second copy knows more
+            own = next((o for o in self.entries if self._same(o, e)), None)
+            if own and e["at"] > own["at"]:
+                own.update(e)
+        super()._put_back(saved)
+
+
 class Favorites(SafeList):
     """Your favorite passages."""
     WHAT = "favorites"

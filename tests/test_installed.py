@@ -128,6 +128,9 @@ R.check("...with this version, the installer's checksum and the app id",
         all(f"PackageVersion: {VERSION}\n" in t for t in texts.values())
         and updater.sha256_of(setup).upper() in texts["CrispTech.BibleWidget.installer.yaml"]
         and f"'{installed.APP_ID}_is1'" in texts["CrispTech.BibleWidget.installer.yaml"])
+entry = texts["CrispTech.BibleWidget.installer.yaml"].split("AppsAndFeaturesEntries:")[1]
+R.check("...and the name and maker setup writes in Windows' list of apps", '#define AppName "Bible Widget"' in script
+        and "AppPublisher=Crisp Tech" in script and "- DisplayName: Bible Widget\n  Publisher: Crisp Tech\n" in entry, entry)
 build.write_checksum(setup)
 line = open(setup + ".sha256", "rb").read()
 R.check("a .sha256 file is one line that sha256sum -c can read",

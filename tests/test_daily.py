@@ -1,7 +1,8 @@
 """Text size and fonts, the well-known verses and the daily reminder."""
 import datetime
+import os
 
-from support import Results, app, isolate_widget
+from support import ROOT, Results, app, isolate_widget
 
 ac = isolate_widget()
 qt = app()
@@ -92,6 +93,76 @@ for n in range(120):
     of_day.add(next(well_known._of_today(places)))
 datetime.date = real
 R.check("another each day", len(of_day) == 120, len(of_day))
+w.settings.mode = "60"
+w.set_verses("all")
+
+# ----- Verses about a topic -----
+with open(os.path.join(ROOT, "study", "topics.txt"), encoding="ascii") as f:
+    named = [line.strip("[]\n") for line in f if line.startswith("[")]
+R.check("every topic in Settings has a list, and the other way round", sorted(named) == sorted(settings.TOPICS), named)
+by_topic = {topic: well_known.passages(topic) for topic in settings.TOPICS}
+R.check("at least 60 passages each", min(map(len, by_topic.values())) >= 60, {t: len(p) for t, p in by_topic.items()})
+R.check("in Bible order, none twice", all(p == sorted(set(p)) for p in by_topic.values()))
+different = {p for list_ in by_topic.values() for p in list_}
+missing = [(abbr, p) for abbr, _, _ in bl.get_available_translations() for p in different
+           if not (well_known.passage(p, abbr) or ("", ""))[1].strip()]
+R.check("every one has its words in every Bible", not missing, missing[:9])
+print(f"{len(different)} passages in {len(by_topic)} topics, missing in some Bible: {len(missing)}")
+w.card.fits, fits = lambda *passage: True, w.card.fits  # the screen of the tests is small: many would be passed over
+w.set_verses("topic:hope")
+hope = {well_known.passage(p, "en_kjv")[0] for p in by_topic["hope"]}
+seen = [w.current()[0]]
+for _ in range(39):
+    w.show_new_verse()
+    seen.append(w.current()[0])
+R.check("40 verses, all about hope, none twice", set(seen) <= hope and len(set(seen)) == 40, seen)
+w.settings.mode = "daily"
+w.show_new_verse(); first = w.current()[0]
+w.show_new_verse()
+R.check("a topic, one a day: the same all day", w.current()[0] == first and first in hope, (first, w.current()[0]))
+w.settings.mode = "60"
+w.card.fits = fits
+R.check("a topic that does not exist is not taken from the file", not settings.FIELDS["verses"][1]("topic:none")
+        and settings.FIELDS["verses"][1]("topic:hope"))
+
+# ----- Your favorites on the widget -----
+w.set_verses("favorites")
+w.show_new_verse()
+R.check("no favorites yet: verses from the whole Bible", w.has_passage(), w.current())
+w.open_settings()
+box = w._settings_window
+R.check("and Settings says so", not box.favorites_note.isHidden() and "no favorites" in box.favorites_note.text(), box.favorites_note.text())
+mine = [("Mine 1:1", "One.", "en_kjv"), ("Mine 1:2", "Two.", "de_luther"), ("Mine 1:3", "Three. " * 200, "en_bsb")]
+for passage in mine:
+    w.favorites.add(*passage)
+seen = []
+for _ in range(12):
+    w.show_new_verse()
+    seen.append(w.current())
+R.check("your favorites, in the words and the Bible you saved, long ones too", set(seen) == set(mine), {s[0] for s in seen})
+R.check("each comes by before one comes again, and never the same twice in a row",
+        all(len(set(seen[i:i + 3])) == 3 for i in range(0, 12, 3)) and all(a != b for a, b in zip(seen, seen[1:])), [s[0] for s in seen])
+import well_known
+well_known._left["favorites"] = [mine[0], mine[1]]  # in the middle of a round
+w.favorites.add("Mine 1:9", "Nine.", "en_kjv")
+seen = []
+for _ in range(3):
+    w.show_new_verse()
+    seen.append(w.current()[0])
+R.check("one saved in the middle of a round comes in that round", sorted(seen) == ["Mine 1:1", "Mine 1:2", "Mine 1:9"], seen)
+w.favorites.remove("Mine 1:9", "en_kjv")
+w.toggle_favorite(("Mine 1:4", "Four.", "en_kjv"))
+R.check("Settings changes its words with them", "saved it from" in box.favorites_note.text(), box.favorites_note.text())
+for entry in w.favorites.entries:
+    entry["at"] = "2026-01-01T08:00:00"
+w.settings.mode = "daily"
+w.show_new_verse(); first = w.current()
+w.favorites.add("Mine 1:5", "Five.", "en_kjv")
+w.show_new_verse()
+R.check("one a day: another favorite saved meanwhile does not change it", w.current() == first and first[0].startswith("Mine"), (first, w.current()))
+for entry in list(w.favorites.entries):
+    w.favorites.remove(entry["ref"], entry["translation"])
+box.close()
 w.settings.mode = "60"
 w.set_verses("all")
 

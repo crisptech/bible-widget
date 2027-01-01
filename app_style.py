@@ -4,8 +4,11 @@ text fields are drawn. The card on the desktop and the prayers have colours of t
 import functools
 import logging
 from PySide6.QtCore import Qt, QEvent, QPointF, QRectF, QSize
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QApplication, QComboBox, QGridLayout, QHBoxLayout, QMenu, QStyleFactory, QToolButton, QWidget
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPalette, QPen, QRawFont
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QMenu, QStyle, QStyleFactory, QStyleOptionButton,
+    QToolButton, QWidget
+)
 import settings
 from colors import contrast_ratio, mix, readable_on
 from paths import app_path
@@ -90,19 +93,33 @@ def other_fonts():
             and not name.startswith("@") and settings.is_font(name)]
 
 
-def reading_fonts(chosen):
-    """The font for the text of the Bible, and those that stand in for it."""
+def _there(names):
+    """Those of these fonts that this PC has."""
+    return [name for name in names if name and QFontDatabase.hasFamily(name)] or ["Segoe UI"]
+
+
+def reading_fonts(chosen, text):
+    """The font for a text of the Bible, and those that stand in for it if it lacks a letter. Only
+    then: for a list of fonts Qt first looks through every font on the PC, which takes a quarter of
+    a second, or several when the PC is busy."""
     if chosen == DYSLEXIC:
         load_own_font()
-    return ([chosen] if chosen else []) + READING_FONTS
+    names = _there([chosen] + READING_FONTS)
+    font = _raw_font(names[0])
+    return names[:1] if all(c.isspace() or font.supportsCharacter(ord(c)) for c in set(text)) else names
+
+
+@functools.lru_cache(maxsize=4)
+def _raw_font(name):
+    return QRawFont.fromFont(QFont(name))
 
 
 def card_font(chosen, size):
     """A font for the card on the desktop and the prayers."""
-    font = QFont("Segoe UI", size)
+    font = even(QFont("Segoe UI", size), chosen)
     if chosen:
-        font.setFamilies([chosen, "Segoe UI"])
-    return even(font, chosen)
+        font.setFamilies(_there([chosen, "Segoe UI"]))
+    return font
 
 
 def is_dark():
@@ -255,7 +272,7 @@ class Menu(QMenu):
         if chosen.menu_font or chosen.menu_size:
             font = self.font()
             if chosen.menu_font:
-                font.setFamilies([chosen.menu_font, "Segoe UI"])
+                font.setFamilies(_there([chosen.menu_font, "Segoe UI"]))
             if chosen.menu_size:
                 font.setPointSize(chosen.menu_size)
             self.setFont(even(font, chosen.menu_font))
@@ -293,10 +310,12 @@ def apply(app):
 
 class Bar(QWidget):
     """Two groups of controls, one at each end of a row; the second goes below the first where the
-    window is too narrow for both, as it is sooner in some languages than in others."""
+    window is too narrow for both, as it is sooner in some languages than in others. With `together`,
+    both stand at the end of the row, for more buttons than fit there."""
 
-    def __init__(self, first, second):
+    def __init__(self, first, second, together=False):
         super().__init__()
+        self._together = together
         self._groups = []
         for widgets in (first, second):
             group = QWidget()
@@ -317,7 +336,7 @@ class Bar(QWidget):
         if rows != self._rows:
             self._rows = rows
             first, second = self._groups
-            self._grid.addWidget(first, 0, 0, Qt.AlignLeft)
+            self._grid.addWidget(first, 0, 0, Qt.AlignRight if self._together else Qt.AlignLeft)
             self._grid.addWidget(second, rows - 1, 2 - rows, Qt.AlignRight)
 
     def _widths(self):
@@ -326,8 +345,14 @@ class Bar(QWidget):
     def minimumSizeHint(self):
         return QSize(max(self._widths()), super().minimumSizeHint().height())
 
+    def sizeHint(self):
+        size = super().sizeHint()
+        if self._together:  # all in one row, also while it is on two: it goes back when there is room
+            size.setWidth(sum(self._widths()) + self._grid.spacing())
+        return size
+
     def _fit(self):
-        self._arrange(1 if sum(self._widths()) + 24 <= self.width() else 2)
+        self._arrange(1 if sum(self._widths()) + (self._grid.spacing() if self._together else 24) <= self.width() else 2)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -363,6 +388,49 @@ class Swatch(QToolButton):
         if not self.color:
             painter.setPen(QPen(QColor(c["muted"]), 1.6))
             painter.drawLine(QPointF(8.5, 17.5), QPointF(17.5, 8.5))
+
+
+class CheckBox(QCheckBox):
+    """A box that can be seen in every window colour: Fusion mixes its own from the background, and
+    hardly differs from it in the dark ones."""
+    BOX = 16
+    GAP = 6  # more than Fusion leaves between the box and its words
+
+    def _roomy(self, size):
+        return (size + QSize(self.GAP, 0)).expandedTo(QSize(0, 26))
+
+    def sizeHint(self):
+        return self._roomy(super().sizeHint())
+
+    def minimumSizeHint(self):
+        return self._roomy(super().minimumSizeHint())
+
+    def paintEvent(self, event):
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        c, style = colors(), self.style()
+        indicator = QRectF(style.subElementRect(QStyle.SE_CheckBoxIndicator, option, self))
+        box = QRectF(0, 0, self.BOX, self.BOX)
+        box.moveCenter(indicator.center())
+        box.moveLeft(min(max(0, box.left()), self.width() - self.BOX))  # it is wider than Fusion's
+        label = QStyleOptionButton(option)
+        label.rect = style.subElementRect(QStyle.SE_CheckBoxContents, option, self).translated(
+            -self.GAP if self.layoutDirection() == Qt.RightToLeft else self.GAP, 0)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        style.drawControl(QStyle.CE_CheckBoxLabel, label, painter, self)
+        on, lit = self.isChecked(), self.underMouse() or self.hasFocus()
+        painter.setPen(QPen(QColor(c["accent"] if on or lit else c["muted"]), 1.2))
+        painter.setBrush(QColor(c["accent"] if on else c["surface"]))
+        painter.drawRoundedRect(box.adjusted(0.6, 0.6, -0.6, -0.6), 3, 3)
+        if on:
+            painter.setPen(QPen(QColor(c["on_accent"]), 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            x, y = box.left(), box.top()
+            painter.drawPolyline([QPointF(x + 4, y + 8.3), QPointF(x + 7, y + 11.2), QPointF(x + 12, y + 5)])
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(c["accent"]), 1))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
 
 
 class Combo(QComboBox):

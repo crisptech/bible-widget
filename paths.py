@@ -6,8 +6,9 @@ source or from the unzipped download they are the same folder, so the whole app 
 piece. A copy put in place by the installer (which leaves INSTALLED_MARK next to the exe) keeps your
 files in %LOCALAPPDATA%\\Bible Widget, where uninstalling leaves them alone.
 
-SAFE_DIR, SAFE_NOTES_DIR and SAFE_PLANS_DIR hold a second copy of your favorites, your notes and how far
-you are in a reading plan, away from both, so that deleting or replacing a folder can't take them along."""
+SAFE_DIR, SAFE_NOTES_DIR, SAFE_PLANS_DIR and SAFE_LEARN_DIR hold a second copy of your favorites, your notes,
+how far you are in a reading plan and the verses you are learning, away from both, so that deleting or
+replacing a folder can't take them along."""
 
 import os
 import sys
@@ -43,6 +44,7 @@ SAFE_DIR = os.path.join(os.environ.get("APPDATA") or os.path.join(os.path.expand
 # Apart from the favorites: 2.3.1 and 2.4.0 look through that folder and take any other file for a damaged one
 SAFE_NOTES_DIR = os.path.join(os.path.dirname(SAFE_DIR), "Notes")
 SAFE_PLANS_DIR = os.path.join(os.path.dirname(SAFE_DIR), "Plans")
+SAFE_LEARN_DIR = os.path.join(os.path.dirname(SAFE_DIR), "Learn")
 
 
 def app_path(*parts):
@@ -55,8 +57,8 @@ def data_path(*parts):
 
 
 def safe_copy(safe_dir):
-    """The second copy of this app's favorites, notes or reading plans. Each unzipped copy of the app has one of its
-    own, named after its folder; the uninstaller knows the installed one's name."""
+    """The second copy of this app's favorites, notes, reading plans or verses to learn. Each unzipped copy of the
+    app has one of its own, named after its folder; the uninstaller knows the installed one's name."""
     if is_installed():
         return os.path.join(safe_dir, "installed.json")
     folder = os.path.normcase(os.path.realpath(DATA_DIR))

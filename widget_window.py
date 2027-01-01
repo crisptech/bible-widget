@@ -7,14 +7,19 @@ import logging
 import traceback
 from logging.handlers import RotatingFileHandler
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import QTimer, qInstallMessageHandler, QtMsgType, QLockFile, QDir
+from PySide6.QtGui import QColor
+from PySide6.QtCore import QLocale, QTimer, qInstallMessageHandler, QtMsgType, QLockFile, QDir
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 import paths
 import app_style
+import bible_loader
 import crash_log
 import installed
+import settings
 import updater
 from version import VERSION
+from colors import NEW_BACKDROP
+from menu_strings import first_language
 from tray_icon import make_tray_icon
 from app_controller import AppController
 
@@ -99,6 +104,7 @@ def run_widget():
     if "--self-test" in sys.argv:
         from selftest import run
         sys.exit(run())
+    first_start = settings.is_first_start()
     _setup_logging()
     app = QApplication(sys.argv)
     app_style.apply(app)
@@ -121,6 +127,9 @@ def run_widget():
     heartbeat = QTimer(app)
     heartbeat.timeout.connect(crash_log.heartbeat)
     heartbeat.start(crash_log.HEARTBEAT_MS)
+    if first_start:
+        language = first_language(QLocale.system().uiLanguages())
+        settings.start_new(language, bible_loader.usual_translation(language), NEW_BACKDROP.name(QColor.NameFormat.HexArgb))
     controller = AppController()
     controller.show()
 

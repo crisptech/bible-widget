@@ -6,7 +6,7 @@ from support import Results, TMP, app, isolate_widget
 R = Results()
 ac = isolate_widget()
 qt = app()
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontInfo, QImage, QPainter, QRawFont
 from PySide6.QtWidgets import QFileDialog, QPushButton
 import app_style
@@ -14,7 +14,7 @@ import own_picture
 import settings
 import share_image
 import themes
-from colors import DEFAULT_COLORS, MIN_CONTRAST, REF_CONTRAST, contrast_ratio, luminance, muted_color, over, readable_on
+from colors import NEW_BACKDROP, get_colors, DEFAULT_COLORS, MIN_CONTRAST, REF_CONTRAST, contrast_ratio, luminance, muted_color, over, readable_on
 from settings import Settings
 
 w = ac.AppController(); w.show(); qt.processEvents()
@@ -174,7 +174,7 @@ R.check("it is saved once the slider rests", "backdrop" not in Settings().colors
 sw._save_later.timeout.emit()
 R.check("...with the colour itself unchanged", Settings().colors["backdrop"] == "#ff000000", Settings().colors)
 next(b for b in sw.color_options.findChildren(QPushButton) if b.text() == "Reset to Defaults").click()
-R.check("Reset puts it back", draw() == usual and sw.see_through.value() == 49, sw.see_through.value())
+R.check("Reset gives the card a new user has", draw() != usual and sw.see_through.value() == 41 and get_colors()["backdrop"] == NEW_BACKDROP, sw.see_through.value())
 
 # ----- The words on the widget -----
 sw.show_page("text")
@@ -222,7 +222,7 @@ R.check("the dyslexia-friendly font comes first, and says what it is", fonts[0] 
         and sw.card_font.itemText(sw.card_font.findData("OpenDyslexic")) == "OpenDyslexic (dyslexia-friendly)", fonts[0])
 pick(sw.card_font, "OpenDyslexic"); pick(sw.reading_font, "OpenDyslexic"); pick(sw.menu_font, "OpenDyslexic")
 R.check("...on the widget, in the menu and in the Bible window, with its own bold", all(QFontInfo(f).family() == "OpenDyslexic" for f in (
-    w.card.verse_label.font(), w.card.ref_label.font(), w._menu.font(), QFont(app_style.reading_fonts(Settings().reading_font)[0])))
+    w.card.verse_label.font(), w.card.ref_label.font(), w._menu.font(), QFont(app_style.reading_fonts(Settings().reading_font, "")[0])))
     and "Bold" in QFontDatabase.styles("OpenDyslexic"))
 R.check("...drawn evenly, without more space between its letters", all(
     f.hintingPreference() == QFont.PreferNoHinting for f in (w.card.verse_label.font(), w.card.ref_label.font(), w._menu.font()))
@@ -311,11 +311,16 @@ w.settings.menu_colors = {}; w.settings.menu_look = ""
 
 # ----- It all fits a small screen, in the longest languages too -----
 from menu_strings import get_available_languages
-too_large, cut_off = [], []
+too_large, cut_off, wide = [], [], []
+w.settings.verses = "favorites"  # with the line below it
+w.open_verses("find")
 w.settings.menu_look, w.settings.menu_colors = "own", {"menu": "#ffffff", "text": "#fafafa"}  # with all there is to show
 for code, _ in get_available_languages():
     w.set_language(code); qt.processEvents()
     sw = w._settings_window
+    w.open_verses("find"); qt.processEvents()
+    if w._verses_window.minimumSizeHint().width() > 1000:
+        wide.append((code, w._verses_window.minimumSizeHint().width()))
     for page, _ in settings_window.PAGES:
         sw.show_page(page)
         for theme in range(3) if page == "appearance" else (0,):
@@ -328,4 +333,14 @@ for code, _ in get_available_languages():
         cut_off.append(code)
 R.check("Settings fits a 1366x768 screen in every language", not too_large, too_large[:6])
 R.check("...and its gallery is not cut off", not cut_off, cut_off)
+R.check("the Bible window does, at 125% scaling too", not wide, wide)
+w.set_language("en"); qt.processEvents(); w.open_verses("history"); qt.processEvents()
+rows = []
+for width in (1200, 640, 1200):
+    w._verses_window.resize(width, 600)
+    for _ in range(5):
+        qt.processEvents()
+    rows.append(len({b.mapTo(w._verses_window, QPoint(0, 0)).y() for b in w._verses_window.tabs.currentWidget().findChildren(QPushButton)
+                     if b.isVisible() and b.text() != "Clear History"}))
+R.check("the buttons below a list go on two rows where it is narrow, and back", rows == [1, 2, 1], rows)
 R.finish()

@@ -1,7 +1,7 @@
 """The Settings window. Every change applies at once."""
 
 from PySide6.QtWidgets import (
-    QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPushButton, QCheckBox,
+    QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPushButton,
     QListWidget, QListWidgetItem, QStackedWidget, QApplication, QColorDialog, QFileDialog, QSlider
 )
 from PySide6.QtGui import QColor, QFont, QDesktopServices, QIcon, QPixmap
@@ -12,8 +12,8 @@ import paths
 import recordings
 import startup
 import themes
-from app_style import DYSLEXIC, Combo, installed_fonts, other_fonts
-from settings import DEFAULT_READER, MENU_SIZES, PICTURE, READERS, READING_SIZES, RECORDED, WINDOWS_VOICE
+from app_style import DYSLEXIC, CheckBox, Combo, installed_fonts, other_fonts
+from settings import DEFAULT_READER, MENU_SIZES, PICTURE, READERS, READING_SIZES, RECORDED, TOPIC, TOPICS, WINDOWS_VOICE
 from version import VERSION, REPO
 from colors import get_colors, set_color, reset_colors, rgba
 from bible_loader import get_available_translations, get_translation_name
@@ -27,7 +27,8 @@ PAGES = (("general", "General"), ("appearance", "Appearance"), ("text", "Text"),
 MODES = (("hourly", "Every hour"), ("random", "Every 15 minutes"), ("daily", "Every day"))
 SPEEDS = (("slow", "Slow"), ("normal", "Normal"), ("fast", "Fast"), ("faster", "Very Fast"))
 CARD_SIZES = (("small", "Small"), ("normal", "Normal"), ("large", "Large"), ("extra", "Extra Large"))
-VERSES = (("all", "The whole Bible"), ("known", "Well-known passages"))
+VERSES = (("all", "The whole Bible"), ("known", "Well-known passages"), ("favorites", "My favorites"),
+          *((TOPIC + name, name.capitalize()) for name in TOPICS))
 COLORS = (("text", "Verse Text"), ("backdrop", "Background"), ("separator", "Separator Line"))
 CORNERS = (("square", "Square"), ("slight", "Slightly Rounded"), ("round", "Rounded"), ("very", "Very Rounded"))
 TEXT_ALIGN = (("left", "Left"), ("center", "Center"), ("right", "Right"))
@@ -67,6 +68,7 @@ class SettingsWindow(QDialog):
         self.setFont(QFont("Segoe UI", 10))
 
         self.nav = QListWidget()
+        self.nav.setAccessibleName(tr("Settings"))
         self.nav.setSpacing(2)
         self.pages = QStackedWidget()
         for name, label in PAGES:
@@ -116,7 +118,7 @@ class SettingsWindow(QDialog):
         if PAGES[row][0] == "listen":
             self._show_recordings()
         if PAGES[row][0] == "about":
-            self.stats.setText(self._controller.stats_text())
+            self._show_stats()
 
     # ----- General -----
 
@@ -144,8 +146,14 @@ class SettingsWindow(QDialog):
         form.addRow(tr("Translation"), self.translation)
         self.mode = self._combo([(m, tr(label)) for m, label in MODES], c.settings.mode, c.set_mode)
         form.addRow(tr("New verse"), self.mode)
-        self.verses = self._combo([(v, tr(label)) for v, label in VERSES], c.settings.verses, c.set_verses)
+        self.verses = self._combo([(v, tr(label)) for v, label in VERSES], c.settings.verses, self._set_verses)
+        self.verses.insertSeparator(len(VERSES) - len(TOPICS))
         form.addRow(tr("Verses from"), self.verses)
+        self.favorites_note = _label("")
+        self.favorites_note.setProperty("muted", True)
+        self.favorites_note.setWordWrap(True)
+        form.addRow("", self.favorites_note)
+        self.favorites_changed()
         times = [f"{hour:02}:{minute:02}" for hour in range(24) for minute in (0, 30)]
         if c.settings.reminder and c.settings.reminder not in times:  # one written into the file by hand
             times = sorted(times + [c.settings.reminder])
@@ -166,7 +174,7 @@ class SettingsWindow(QDialog):
             self.fix_wording.setOpenExternalLinks(True)
             form.addRow("", self.fix_wording)
         if paths.FROZEN:
-            self.startup = QCheckBox(tr("Run on Startup"))
+            self.startup = CheckBox(tr("Run on Startup"))
             self.startup.toggled.connect(lambda on: self._set_startup("silent" if on else None))
             form.addRow("", self.startup)
         else:
@@ -175,15 +183,30 @@ class SettingsWindow(QDialog):
                                        lambda mode: self._set_startup(mode or None))
             form.addRow(tr("Run on Startup"), self.startup)
         self._show_startup()
-        self.on_top = QCheckBox(tr("Always on Top"))
+        self.on_top = CheckBox(tr("Always on Top"))
         self.on_top.setChecked(c.settings.on_top)
         self.on_top.toggled.connect(c.card.set_on_top)
         form.addRow("", self.on_top)
-        self.snap = QCheckBox(tr("Snap to Corners"))
+        self.show_learning = CheckBox(tr("Show verses I am learning on the widget"))
+        self.show_learning.setChecked(c.settings.show_learning)
+        self.show_learning.toggled.connect(c.set_show_learning)
+        form.addRow("", self.show_learning)
+        self.snap = CheckBox(tr("Snap to Corners"))
         self.snap.setChecked(c.settings.snap)
         self.snap.toggled.connect(c.card.set_snap)
         form.addRow("", self.snap)
         layout.addLayout(form)
+
+    def _set_verses(self, which):
+        self._controller.set_verses(which)
+        self.favorites_changed()
+
+    def favorites_changed(self):
+        """What the widget does with your favorites, while it is set to keep to them."""
+        self.favorites_note.setVisible(self._controller.settings.verses == "favorites")
+        self.favorites_note.setText(self._tr(
+            "Each one in the Bible you saved it from." if self._controller.favorites.entries
+            else "You have no favorites yet, so verses come from the whole Bible."))
 
     def _set_startup(self, mode):
         startup.set_mode(mode)
@@ -192,7 +215,7 @@ class SettingsWindow(QDialog):
     def _show_startup(self):
         mode = startup.current_mode()
         self.startup.blockSignals(True)
-        if isinstance(self.startup, QCheckBox):
+        if isinstance(self.startup, CheckBox):
             self.startup.setChecked(mode is not None)
         else:
             self.startup.setCurrentIndex(self.startup.findData(mode or ""))
@@ -270,7 +293,7 @@ class SettingsWindow(QDialog):
 
     @staticmethod
     def _check(label, on, slot):
-        box = QCheckBox(label)
+        box = CheckBox(label)
         box.setChecked(on)
         box.toggled.connect(slot)
         return box
@@ -572,7 +595,7 @@ class SettingsWindow(QDialog):
     def _build_updates(self, layout):
         c, tr = self._controller, self._tr
         layout.addWidget(QLabel(tr("You have version {version}.").format(version=VERSION)))
-        self.auto_update = QCheckBox(tr("Check for updates automatically"))
+        self.auto_update = CheckBox(tr("Check for updates automatically"))
         self.auto_update.setChecked(c.settings.auto_update)
         self.auto_update.toggled.connect(c.set_auto_update)
         layout.addWidget(self.auto_update)
@@ -614,7 +637,16 @@ class SettingsWindow(QDialog):
         row.addStretch(1)
         layout.addLayout(row)
         layout.addWidget(QLabel(tr("Stats")))
-        self.stats = QLabel()
-        self.stats.setFont(QFont("Consolas", 9))
-        self.stats.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(self.stats)
+        form = QFormLayout()
+        form.setHorizontalSpacing(16)
+        self.stats = []  # the values, in the order of AppController.stats
+        for label, _ in self._controller.stats():
+            value = _label("")
+            value.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.stats.append(value)
+            form.addRow(_label(tr(label)), value)
+        layout.addLayout(form)
+
+    def _show_stats(self):
+        for value, (_, text) in zip(self.stats, self._controller.stats()):
+            value.setText(text)

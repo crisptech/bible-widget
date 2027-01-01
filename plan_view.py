@@ -3,11 +3,11 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QStackedWidget,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QStackedWidget,
     QToolButton, QVBoxLayout, QWidget
 )
 import plans
-from app_style import Bar
+from app_style import Bar, CheckBox
 
 WIDTH = 620  # of the column in the middle
 
@@ -54,6 +54,7 @@ class PlanView(QWidget):
         row.addWidget(widget, 100)
         row.addStretch(1)
         scroll = QScrollArea()
+        scroll.setAccessibleName(self._tr("Plan"))
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -178,7 +179,7 @@ class PlanView(QWidget):
                 self.list.takeAt(0).widget().deleteLater()
             self.boxes = []
             for row, chapter in enumerate(chapters):
-                box = QCheckBox()
+                box = CheckBox()
                 box.toggled.connect(lambda on, c=chapter: self._controller.mark_read([c], on))
                 self.list.addWidget(box, row, 0)
                 self.list.addWidget(self._button("Read Chapter", lambda c=chapter: self._read(c)), row, 1)

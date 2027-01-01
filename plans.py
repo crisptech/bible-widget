@@ -11,7 +11,7 @@ import datetime
 import logging
 import paths
 import versification
-from verses import SafeList
+from verses import ProgressList
 
 WORDS_A_MINUTE = 200
 TITLE_VERSES = 3  # a chapter that starts within these of a Bible's own chapter is that chapter
@@ -104,7 +104,7 @@ def _key(chapter):
     return "{}.{}".format(*chapter)
 
 
-class Progress(SafeList):
+class Progress(ProgressList):
     """Each entry: {"plan", "read": ["1.1", ...], "active", "finished": the last day on which a day of the
     plan was finished, as 2027-01-31, "at"}. One plan is active at a time; the others keep their place."""
     WHAT = "plans"
@@ -123,16 +123,6 @@ class Progress(SafeList):
     @staticmethod
     def _same(a, b):
         return a["plan"] == b["plan"]
-
-    def _put_back(self, saved):
-        for e in saved:  # the file could not be written the last time: the second copy knows more
-            own = self._entry(e["plan"])
-            if own and e["at"] > own["at"]:
-                own.update(e)
-        super()._put_back(saved)
-
-    def _changed(self, entry):
-        entry["at"] = datetime.datetime.now().isoformat(timespec="microseconds")
 
     def _entry(self, plan):
         return next((e for e in self.entries if e["plan"] == plan), None)

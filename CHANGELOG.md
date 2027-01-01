@@ -1,5 +1,41 @@
 # Changelog
 
+## v3.4.0 (2027-01-01)
+
+### Added
+- **Learn by heart**: choose Learn This Verse in the widget's right-click menu or the Bible window, and the new Learn tab takes you there in five steps, from the whole verse to all of it blank. Click a blank to see its word, then say I Knew It or Not Yet. A verse you know comes back after 1, 3, 7, 14, 30 and then every 60 days, so it stays with you.
+- On the day a verse is due, it shows once on the widget with its blanks. Double-click it to practise. You can turn this off in Settings → General.
+- **Verses on a topic**: Comfort, Hope, Strength, Peace, Faith, Love, Thanks, Joy, Forgiveness, Guidance, Wisdom and Praise. Choose one in Settings → General → Verses from. There are 1,007 passages, chosen by hand.
+- **Your favorites on the widget**: choose My favorites in the same list, and the widget shows the verses you saved, each in the Bible you saved it from.
+- **A better first start**: if you are new, the menus are in the language Windows is set to, the verses come from one Bible in that language (or the Berean Standard Bible), from the 640 well-known passages, and the card is a little darker, so it can be read on a white wallpaper. Until now everyone began with a different Bible for each verse, out of all 36. If you already use the app, nothing of this changes for you.
+- The README says what the app sends over the internet and how releases will be signed.
+
+### Changed
+- **Checkboxes you can see**: they are drawn in the colors of the window. In dark windows an unticked one could hardly be seen.
+- Buttons that need a verse are grey while the list above them is empty. Until now they did nothing when pressed.
+- Empty Favorites, Learn and Find tabs say where to begin, and a search that finds nothing says what to try.
+- Screen readers say the name of every list, field and text in Settings and the Bible window.
+- Stats in Settings → About are in your menu language.
+- Reset to Defaults in Settings → Appearance gives the slightly darker card new users get.
+- The German, Dutch, Spanish, Hungarian and Romanian menus no longer mix formal and informal address.
+- In a narrow Bible window, the buttons below the lists go on two rows.
+
+### Fixed
+- **The Bible window opens faster the first time**: for an English chapter, and most other languages, the app no longer looks through every font on the PC, which could take seconds while the PC was busy.
+
+### Proof
+- **New users can read the first verse**: of 400 verses shown with the old first settings, 302 were not in English. With the new ones, all of 200 came from the Berean Standard Bible. Tested with the finished app too, as was coming from 3.3.0 without ever having changed a setting: nothing changes then.
+- **Readable on white**: on a white wallpaper the new card has a contrast of 5.5 to 1 for the verse (was 4.1) and 3.3 for the reference (was 2.7). An unticked checkbox has at least 3 to 1 in all seven window colors (was 1.1 in dark windows).
+- **The Bible window** opens the first time in 0.40 s (3.3.0: 0.66 s, the middle of six each, measured in turns from source). Every letter of all 36 Bibles is still drawn in the same font as before.
+- **Learn by heart works in every Bible**: 5,713 words in 216 passages were blanked and checked, in all 36 Bibles, including those read from right to left and the Japanese one. The days a verse comes back are tested with a set clock, and the list survives a damaged file, a deleted folder and an update.
+- **Every topic passage is there** in all 36 Bibles. At the Normal size all but 1 of the 1,007 fit the widget in the King James Version. One that is too long gives way to another.
+- **Nothing changed if you change nothing**: the verse of the day is the same as in 3.3.0 on all 366 days checked, for the whole Bible and for the well-known passages.
+- **It fits a small screen**: Settings on 1366x768, and the Bible window on the same screen at 125% scaling, in all 29 menu languages.
+- **Nothing slower**: the widget starts in 0.61 s (3.3.0: 0.62 s, both measured in turns on the same busy PC) and uses 41.0 MB of its own memory (3.3.0: 42.2 MB), with no measurable processor time while it sits there.
+- **Size**: the download is 82.3 MB (was 82.2 MB) and the installer 61.6 MB, as before.
+- **Updating** from 3.3.0 keeps your files unchanged, and all 15 update scenarios pass.
+- 1,586 checks in the test suite pass (1,436 in the last version), 0 fail.
+
 ## v3.3.0 (2026-12-29)
 
 ### Added

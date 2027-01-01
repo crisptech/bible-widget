@@ -689,6 +689,14 @@ def _passage_that_fits(book, chapter_num, chapter, start_idx, end_idx, verse_num
     return build(best)
 
 
+def usual_translation(language):
+    """The Bible to begin with in this menu language; the Berean Standard Bible if there is none in it."""
+    _discover()
+    if language == "en":
+        return "en_bsb"
+    return next((abbr for abbr in _ABBREVIATIONS if abbr.startswith(language + "_")), "en_bsb")
+
+
 def any_translation(daily=False):
     """A Bible for when each verse comes from a different one; `daily`: the one of today, which the
     verse of the day also comes from."""

@@ -44,6 +44,7 @@ def run():
     paths.SAFE_DIR = os.path.join(tmp, "safe")  # never your own favorites or notes
     paths.SAFE_NOTES_DIR = os.path.join(tmp, "safe-notes")
     paths.SAFE_PLANS_DIR = os.path.join(tmp, "safe-plans")
+    paths.SAFE_LEARN_DIR = os.path.join(tmp, "safe-learn")
     settings.forget()
     startup.repair = lambda: None
     updater.FIRST_CHECK_DELAY_MS = 10 ** 9  # only the check asked for below goes online
@@ -103,6 +104,13 @@ def run():
         return os.path.isfile(os.path.join(tmp, "plan.json")) and c._verses_window.plan.boxes[0][1].isChecked()
     check("a reading plan starts, and a chapter read is saved", plan_kept)
     check("the well-known verses are there", lambda: len(well_known.passages()) > 500)
+    check("every topic has its verses", lambda: all(len(well_known.passages(name)) >= 60 for name in settings.TOPICS))
+
+    def learns():
+        c.learn(("John 3:16", "For God so loved the world", "en_kjv"))
+        c.answer_learning(c.learning.entry("John 3:16", "en_kjv"), True)
+        return os.path.isfile(os.path.join(tmp, "learn.json")) and c.learning.entry("John 3:16", "en_kjv")["step"] == 1
+    check("a verse to learn is saved, and goes on a step", learns)
 
     def speech_loads():
         import speech

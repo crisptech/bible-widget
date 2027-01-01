@@ -7,6 +7,7 @@ touching the others, and settings a newer version added are kept as they are."""
 import os
 import re
 import logging
+import paths
 from paths import SavedFile, data_path, read_text
 
 log = logging.getLogger("bible_widget")
@@ -14,7 +15,10 @@ log = logging.getLogger("bible_widget")
 FILE = "settings.json"
 RANDOM = "random"  # translation: a different Bible each time
 MODES = ("hourly", "daily", "random")
-VERSES = ("all", "known")  # any verse of the whole Bible, or the well-known passages only
+TOPICS = ("comfort", "hope", "strength", "peace", "faith", "love", "thanks", "joy", "forgiveness", "guidance", "wisdom", "praise")
+TOPIC = "topic:"  # before the name of one, in "verses"
+# Any verse of the whole Bible, only the well-known passages, only your favorites, or only those about a topic
+VERSES = ("all", "known", "favorites", *(TOPIC + name for name in TOPICS))
 CORNERS = ("tl", "tr", "bl", "br")
 PLAIN = "plain"  # theme: the see-through card in your own colours
 PICTURE = "picture"  # theme: a picture of your own
@@ -71,6 +75,7 @@ FIELDS = {
     "language": ("en", lambda v: isinstance(v, str) and bool(v)),
     "mode": ("hourly", lambda v: v in MODES),
     "verses": ("all", lambda v: v in VERSES),
+    "show_learning": (True, lambda v: isinstance(v, bool)),  # a verse you are learning, on the widget the day it is due
     "reminder": ("", _is_time),  # "08:30": a notification at that time of day; "" is none
     "reminded": ("", lambda v: isinstance(v, str)),  # the day of the last one, as 2027-01-31
     "corner": ("tr", lambda v: v in CORNERS),
@@ -182,6 +187,33 @@ def read_old_files(folder):
         elif key.lower() == "skip" and value:
             found["skip_version"] = value
     return found
+
+
+# What the app leaves behind once it has run; also what 2.1.0 and older kept
+_TRACES = (FILE, "favorites.json", "history.json", "notes.json", "plan.json", "learn.json", "widget.log", "widget.pid",
+           "crash.log", "update.log", "translation.txt", "language.txt", "mode.txt", "corner.txt", "colors.txt", "updates.txt")
+
+
+def is_first_start():
+    """Whether the app has never run for you. To be asked before it writes its log."""
+    if any(map(os.path.exists, (paths.SAFE_DIR, paths.SAFE_NOTES_DIR, paths.SAFE_PLANS_DIR, paths.SAFE_LEARN_DIR))):
+        return False  # your favorites and notes, also those of a copy in another folder
+    try:
+        return not any(name.startswith(_TRACES) for name in os.listdir(data_path()))
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def start_new(language, bible, backdrop):
+    """What someone who has just installed the app begins with. Whoever already uses it keeps the
+    defaults above, which an unchanged setting stands for."""
+    s = current()
+    s.language, s.translation, s.verses = language, bible, "known"
+    s.colors = {"backdrop": backdrop}
+    s.save()
+    log.info("First start: menus in %s, verses from %s", language, bible)
 
 
 _current = None

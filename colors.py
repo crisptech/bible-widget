@@ -31,6 +31,10 @@ DEFAULT_COLORS = {
 }
 
 
+# The plain card since 3.4.0: on a white wallpaper its reference could hardly be read on the one above,
+# which those who used the app before keep
+NEW_BACKDROP = QColor(0, 0, 0, 150)
+
 MIN_CONTRAST = 4.5  # WCAG AA for normal text: the verse
 REF_CONTRAST = 3.0  # WCAG AA for large text: the reference line and the footer
 
@@ -130,4 +134,6 @@ def set_color(key, color, save=True):
 def reset_colors(keys):
     s = settings.current()
     s.colors = {k: v for k, v in s.colors.items() if k not in keys}
+    if "backdrop" in keys:
+        s.colors["backdrop"] = NEW_BACKDROP.name(QColor.NameFormat.HexArgb)
     s.save()

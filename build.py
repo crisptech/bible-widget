@@ -193,12 +193,13 @@ def make_installer(iscc, *defines):
 
 
 def write_winget(installer):
-    """The three files a pull request to microsoft/winget-pkgs adds for this version."""
+    """The three files a pull request to microsoft/winget-pkgs adds for this version. RequireExplicitUpgrade
+    says that the app updates itself, so `winget upgrade --all` leaves it alone."""
     from installed import APP_ID
     from version import REPO, RELEASES_URL
     head = f"PackageIdentifier: {WINGET_ID}\nPackageVersion: {VERSION}\n"
-    schema = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{}.1.9.0.schema.json\n"
-    tail = "ManifestType: {}\nManifestVersion: 1.9.0\n"
+    schema = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{}.1.28.0.schema.json\n"
+    tail = "ManifestType: {}\nManifestVersion: 1.28.0\n"
     files = {
         "": head + "DefaultLocale: en-US\n" + tail.format("version"),
         ".installer": head + f"""InstallerType: inno
@@ -206,7 +207,12 @@ Scope: user
 MinimumOSVersion: 10.0.17763.0
 UpgradeBehavior: install
 ProductCode: '{APP_ID}_is1'
+RequireExplicitUpgrade: true
 ReleaseDate: {time.strftime('%Y-%m-%d')}
+AppsAndFeaturesEntries:
+- DisplayName: Bible Widget
+  Publisher: Crisp Tech
+  ProductCode: '{APP_ID}_is1'
 Installers:
 - Architecture: x64
   InstallerUrl: {RELEASES_URL}/download/v{VERSION}/{os.path.basename(installer)}
@@ -218,6 +224,7 @@ PublisherUrl: https://github.com/{REPO.split('/')[0]}
 PublisherSupportUrl: https://github.com/{REPO}/issues
 PackageName: Bible Widget
 PackageUrl: https://github.com/{REPO}
+PrivacyUrl: https://github.com/{REPO}#privacy
 License: Unlicense
 LicenseUrl: https://github.com/{REPO}/blob/main/LICENSE
 ShortDescription: Free Bible verses on your desktop, from 36 translations in 27 languages. Works offline.

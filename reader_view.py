@@ -50,11 +50,11 @@ class ChapterText(QTextEdit):
         self._pressed = None
         self._columns = 1
 
-    def _formats(self):
-        """How the text and the small verse numbers look."""
+    def _formats(self, text):
+        """How this text and the small verse numbers look."""
         c = app_style.colors()
         body = QTextCharFormat()
-        body.setFontFamilies(app_style.reading_fonts(self._settings.reading_font))
+        body.setFontFamilies(app_style.reading_fonts(self._settings.reading_font, text + "0123456789".translate(SMALL_DIGITS)))
         if self._settings.reading_font == app_style.DYSLEXIC:
             body.setFontHintingPreference(QFont.PreferNoHinting)  # see app_style.even
         body.setFontPointSize(self._settings.reading_size)
@@ -99,7 +99,7 @@ class ChapterText(QTextEdit):
         """A chapter in several Bibles side by side. names: [(Bible, right to left)];
         rows: [(verse, [text])], the first of the texts being that of the Bible being read."""
         c = app_style.colors()
-        body, number = self._formats()
+        body, number = self._formats(title + "".join(texts[0] + "".join(text for other in texts[1:] for _, text in other) for _, texts in rows))
         head = QTextCharFormat()
         head.setFontFamilies(["Segoe UI"])
         head.setFontPointSize(self._settings.reading_size * 10 / READING_SIZE)
@@ -143,7 +143,7 @@ class ChapterText(QTextEdit):
     def show_chapter(self, title, rows, headings, breaks, poetry, rtl, spaced=True, line_height=LINE_HEIGHT):
         """rows: [(verse, text)]; headings: {verse: text}; breaks: verses that start a paragraph."""
         c = app_style.colors()
-        body, number = self._formats()
+        body, number = self._formats(title + "".join(text for _, text in rows))
         heading = QTextCharFormat()
         heading.setFontFamilies(["Segoe UI"])
         heading.setFontPointSize(self._settings.reading_size * 12 / READING_SIZE)
@@ -376,6 +376,7 @@ class ReaderView(QWidget):
                   (self.translations, self.listen, self.side_by_side, self.study))
 
         self.text = ChapterText(controller.settings)
+        self.text.setAccessibleName(self._tr("Read"))
         self.text.clicked.connect(self._on_click)
         self.text.zoomed.connect(self.zoom)
 
@@ -389,7 +390,7 @@ class ReaderView(QWidget):
             swatch.clicked.connect(lambda _=False, c=color: self._highlight(c))
             self.swatches.append(swatch)
         self.actions = []
-        for label, slot in (("Add to Favorites", self._toggle_favorite), ("Copy Verse", self._copy),
+        for label, slot in (("Add to Favorites", self._toggle_favorite), ("Learn This Verse", self._learn), ("Copy Verse", self._copy),
                             ("Save as Image", self._save_image), ("Show on Widget", self._show)):
             button = QPushButton(tr(label))
             button.setAutoDefault(False)
@@ -871,6 +872,10 @@ class ReaderView(QWidget):
         if self.chosen:
             self._controller.toggle_favorite(self.passage(), over=self.window())
             self._update_bar()
+
+    def _learn(self):
+        if self.chosen:
+            self._controller.learn(self.passage())
 
     def _copy_key(self):
         """Ctrl+C: the words marked with the mouse, or else the chosen verses."""
